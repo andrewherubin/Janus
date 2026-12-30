@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>JANUS - Co-op Mercenary Shooter (WW1 Trench Mission Playtest)</title>
-    <meta name="description" content="Janus is an early-playtest co-op mercenary shooter with active WW1 Somme/Ancre data/UI and a playable solo WW1 trench mission; ENet LAN still uses the temporary legacy WWII mission scene until WW1 co-op replication lands." />
+    <title>JANUS - Co-op Mercenary Shooter</title>
+    <meta name="description" content="Janus is an early-playtest co-op mercenary shooter set on the WW1 Somme front. Build a squad of specialists, take a contract, and get everyone out alive - every death is permanent." />
     <link rel="icon" href="favicon.svg?v=2" type="image/svg+xml" />
     <style>
       :root {
@@ -158,9 +158,17 @@
       .version-banner strong { color: var(--gold); }
       .status-list li { margin: 8px 0; }
       .status-list strong { color: #efe9d8; }
+      .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+      .shot {
+        background: linear-gradient(180deg, var(--panel2), var(--panel));
+        border: 1px solid var(--line); border-radius: 4px; overflow: hidden;
+      }
+      .shot img { display: block; width: 100%; height: auto; aspect-ratio: 16/9; object-fit: cover; }
+      .shot figcaption { padding: 10px 14px; color: var(--muted); font-size: 0.86rem; }
       @media (max-width: 900px) {
         .hero-grid, .download-box, .split { grid-template-columns: 1fr; }
         .cards { grid-template-columns: 1fr; }
+        .gallery { grid-template-columns: 1fr; }
         .stats { grid-template-columns: repeat(2, 1fr); }
         .hero-mark { max-width: 420px; }
       }
@@ -180,6 +188,7 @@
         <nav class="nav" aria-label="Primary">
           <a href="#download">Play</a>
           <a href="#about">The Game</a>
+          <a href="#screenshots">Screenshots</a>
           <a href="#squad">Your Squad</a>
           <a href="#known-issues">Known Issues</a>
           <a href="https://github.com/andrewherubin/Janus">GitHub</a>
@@ -191,27 +200,18 @@
       <div class="wrap">
         <div class="hero-grid">
           <div>
-            <p class="eyebrow">Early Playtest Build 0.1.0-playtest.16 - Co-op Mercenary Shooter</p>
+            <p class="eyebrow">Early Playtest - Co-op Mercenary Shooter</p>
             <h1><span class="gold">JANUS</span><br />Take the contract.<br />Get out alive.</h1>
             <p class="lead">
-              Build a company of named specialists and deploy into tense contracts. Active data and UI
-              are on the WW1 Somme/Ancre front with a visible 3-tab DEPLOY / MERCENARIES / LAN company shell and
-              save v4 (Phase 2 merged on main; v4 real-3D-showroom UI feedback pass pending merge), and the WW1 trench mission is playable solo from the normal local flow; ENet LAN
-              co-op still uses the temporary legacy WWII mission scene until WW1 co-op replication lands.
+              Build a squad of named specialists and take the fight to the Somme in 1916.
+              Push the line, finish the job under fire, and bring your people home -
+              because in Janus, a loss is forever.
             </p>
             <div class="cta-row">
               <a class="btn btn-primary" href="Janus-Setup.exe" download>Download for Windows</a>
               <a class="btn btn-secondary" href="#about">See how it plays</a>
             </div>
-            <p class="meta"><strong>Free early playtest build.</strong> Install, launch, and jump into a contract — this build is still in active development.</p>
-            <div class="version-banner">
-              <strong>Early playtest notice:</strong> WW1 active data/UI, 3-tab company shell, save v4 hard reset
-              (clears older saves/backups/journal; no migration) and the solo WW1 trench
-              mission runtime are in place; the temporary legacy WWII mission scene/world remains only for the existing
-              ENet LAN co-op path until WW1 co-op replication lands. Recorded audio/voice-over, some
-              settings/accessibility depth, advanced AI/pathfinding, manual QA, Phase 3 runtime integration and full co-op
-              replication are not complete yet. <a href="#known-issues">Read the known issues</a> before playing.
-            </div>
+            <p class="meta"><strong>Free early playtest build.</strong> Install, launch, and jump into a contract - this build is still in active development.</p>
           </div>
           <div class="hero-mark">
             <img src="logo.svg?v=2" alt="Janus emblem" />
@@ -220,9 +220,9 @@
 
         <div class="stats" aria-label="Game highlights">
           <div class="stat"><div class="k">1-7</div><div class="l">LAN Co-op (Host + 6)</div></div>
-          <div class="stat"><div class="k">WW1</div><div class="l">Ancre 1916 Data / UI</div></div>
-          <div class="stat"><div class="k">3</div><div class="l">Company Tabs (Deploy / Section / LAN)</div></div>
-          <div class="stat"><div class="k">Permadeath</div><div class="l">Every Loss Matters</div></div>
+          <div class="stat"><div class="k">WW1</div><div class="l">Somme / Ancre 1916</div></div>
+          <div class="stat"><div class="k">Solo</div><div class="l">Playable Trench Mission</div></div>
+          <div class="stat"><div class="k">Permadeath</div><div class="l">Every Merc Matters</div></div>
         </div>
       </div>
     </header>
@@ -233,24 +233,58 @@
           <div class="section-head">
             <p class="eyebrow">The Mission</p>
             <h2>Every contract is a gamble.</h2>
-            <p>Janus is about pressure, decisions, and survival. You’re not a superhero — you’re a hired gun with a job to finish and a squad you can’t afford to lose.</p>
+            <p>Janus is about pressure and decisions, not superpowers. You're a hired gun with a job to finish and a squad you can't afford to lose. The WW1 active data/UI is live - a playable trench mission runtime against the Ancre line.</p>
           </div>
           <div class="cards">
             <div class="card">
               <div class="tag">Fight</div>
-              <h3>Push through enemy lines</h3>
-              <p>Move through hostile ground, trade fire, and adapt when the situation turns bad. Getting in is only half the job.</p>
+              <h3>Push through the line</h3>
+              <p>Cross hostile ground, trade real fire with real bullet travel, and adapt when a plan falls apart. Getting in is only half the job.</p>
             </div>
             <div class="card">
               <div class="tag">Complete</div>
               <h3>Do the dirty work</h3>
-              <p>Secure the area, eliminate resistance, and handle objectives under fire. The contract doesn’t pay for almost.</p>
+              <p>Take the objective under fire and finish the contract. "Almost" doesn't pay the ledger.</p>
             </div>
             <div class="card">
               <div class="tag">Extract</div>
               <h3>Make it out alive</h3>
-              <p>Extraction is the real win. The smartest teams know when to push, when to regroup, and when to get out.</p>
+              <p>Extraction is the real win. The smart crews know when to push, when to hold, and when to get out.</p>
             </div>
+          </div>
+          <div class="version-banner">
+            <strong>Early playtest notice:</strong> the WW1 trench mission is playable solo end to end, and the
+            3-tab DEPLOY / MERCENARIES / LAN company shell is live. This is an early slice, not a finished game -
+            sound is synthetic audio, and co-op still uses the legacy WWII mission scene until WW1 co-op replication lands.
+            <a href="#known-issues">Read the known issues</a> before playing.
+          </div>
+        </div>
+      </section>
+
+      <section class="block" id="screenshots">
+        <div class="wrap">
+          <div class="section-head">
+            <p class="eyebrow">Screenshots</p>
+            <h2>See the Somme</h2>
+            <p>Early in-game captures from the WW1 trench mission, taken from the current playtest build.</p>
+          </div>
+          <div class="gallery">
+            <figure class="shot">
+              <img src="img/staging-british.jpg" alt="British soldier staging in a WW1 trench" loading="lazy" />
+              <figcaption>The British staging trench</figcaption>
+            </figure>
+            <figure class="shot">
+              <img src="img/approach-trench.jpg" alt="Approach along a support trench" loading="lazy" />
+              <figcaption>Moving up the support trench</figcaption>
+            </figure>
+            <figure class="shot">
+              <img src="img/crossfire.jpg" alt="Crossfire across no-man's land" loading="lazy" />
+              <figcaption>Crossfire across no-man's land</figcaption>
+            </figure>
+            <figure class="shot">
+              <img src="img/extraction.jpg" alt="The extraction zone" loading="lazy" />
+              <figcaption>The extraction zone</figcaption>
+            </figure>
           </div>
         </div>
       </section>
@@ -260,24 +294,23 @@
           <div class="section-head">
             <p class="eyebrow">Your Squad</p>
             <h2>Build a crew. Live with the consequences.</h2>
-            <p>Recruit mercenaries, learn their strengths, and bring the right tool for the job. When a merc goes down for good, they’re gone.</p>
+            <p>Recruit real people with real histories, learn their strengths, and bring the right merc for the job. When one goes down for good, they stay gone.</p>
           </div>
           <div class="split">
             <div class="card">
               <div class="tag">Personal Mercenaries</div>
               <h3>People, not build templates</h3>
               <ul class="list">
-                <li><strong style="color:#efe9d8">Traits &amp; background</strong> - named volunteers and paid notice hires with period origins, looks, positives and flaws.</li>
-                <li><strong style="color:#efe9d8">Personal kit patterns</strong> - recipes resolved by era/side manifests into concrete issue (weapons, tools, aids), with bonded field mods and no shared stash or gear shop.</li>
-                <li><strong style="color:#efe9d8">Ledger &amp; retirement</strong> - transparent fees/optional bonuses, treatment and gratuity, deeds, Legend-Elect retirement, Hall of Fame/Veterans or the Roll of Honour.</li>
-                <li><strong style="color:#efe9d8">No levels/XP/classes/rarity</strong> - roster cap 3, one deployed per contract, only the deployed mercenary earns or dies.</li>
+                <li><strong style="color:#efe9d8">Traits &amp; background</strong> - named volunteers and paid hires with period origins, looks, strengths and flaws.</li>
+                <li><strong style="color:#efe9d8">Personal kit</strong> - each merc is issued their own weapons and tools for the job; no shared stash or gear shop.</li>
+                <li><strong style="color:#efe9d8">Wounds carry over</strong> - scars stay, kit is lost on death, and the bench stays home.</li>
               </ul>
             </div>
             <div class="card">
               <div class="tag">The Stakes</div>
               <h3>Victory means survival</h3>
               <p class="quote">"A successful mission isn't the one with the most kills. It's the one you walk away from."</p>
-              <p style="margin-top:16px; color:var(--muted);">Wounds carry over, scars stay, personal kit and bonded mods are lost on death, and the bench stays home. Bring friends, watch each other's backs, and turn a bad contract into a legendary extraction.</p>
+              <p style="margin-top:16px; color:var(--muted);">No levels, no XP, no respawn safety net. Watch each other's backs and turn a bad contract into a legendary extraction.</p>
             </div>
           </div>
         </div>
@@ -287,33 +320,28 @@
         <div class="wrap">
           <div class="section-head">
             <p class="eyebrow">Playtest Reality Check</p>
-            <h2>What works and what is still missing</h2>
-            <p>Current build: <strong>0.1.0-playtest.16</strong>. This is an early playtest slice, not a finished V1 release. The full, updated list is in the repository's known-issues and playtest docs.</p>
+            <h2>What works and what's still on the way</h2>
+            <p>Current build: <strong>0.1.0-playtest.17</strong>. This is an early playtest slice, not a finished V1 release. The full, up-to-date list lives in the repository's <a href="https://github.com/andrewherubin/Janus/blob/main/docs/PLAYTEST.md">docs/PLAYTEST.md</a> and <a href="https://github.com/andrewherubin/Janus/blob/main/docs/KNOWN_ISSUES.md">docs/KNOWN_ISSUES.md</a>.</p>
           </div>
           <div class="split">
             <div class="card">
               <div class="tag">In This Build</div>
               <h3>Playable now</h3>
               <ul class="status-list list">
-                <li><strong>WW1 active data/UI + solo trench mission runtime:</strong> active catalogs are the Somme/Ancre September 1916 sector (shared Ancre/Trois Tilleuls map, Juniper Trench pocket, 10 weapons, British/German enemy archetypes, company traits/deeds/rules, kit patterns/WW1 manifest, two side-selectable orders) with save v4 <code>janus-company-v1</code> hard-resetting older profiles/backups/journal (no migration). The compiled 256 m Juniper Trench pocket world backs the WW1 trench mission runtime, playable solo end to end from the normal local flow (Deploy -> Loading -> generic data-driven mission flow host -> trench runtime -> v4 settlement/permadeath/journal/save -> Results, both missions and both sides). The temporary legacy WWII mission scene/world is no longer the default solo mission; it remains only for the existing ENet LAN co-op path and legacy tests until WW1 co-op replication lands. Mission runtime/loading/result/side/copy/theme seams are data-driven by <code>game/data/era_profiles.json</code>, proven by a synthetic second-era test fixture; full multi-era UI tokenization/extra-era content remain deferred.</li>
-                <li><strong>Combat:</strong> real projectile travel/drop, recoil/spread, ADS iron sights/scope, body-zone hits, downed/bleed-out/revive rules, permadeath, and no regeneration; the WW1 trench runtime uses SMLE/G98 handling and heavy-sim WW1 movement/timeline rules plus WW1 enemy archetypes, while the legacy LAN mission scene retains its temporary legacy weapon set. Phase 3 runtime integration of resolved kit capabilities/Section Work co-op mechanics is still pending.</li>
-                <li><strong>Command Post flow:</strong> a visible 3-tab DEPLOY / MERCENARIES / LAN company shell (internal section ids stable) with a simplified one-focus-per-screen visual-first full-bleed WW1 Somme atmospheric treatment whose backdrops reuse the actual committed mission world (real terrain/trench kit/overcast sky from WW1PocketWorld rendered once at runtime into cached per-screen world plates via era-profile map metadata, deferred ready-safe capture fixing real-install busy-tree/null-tree fallback, light fog/haze/rain/vignette grading and a neutral era-token fallback), aged parchment/map/ruled/board/plaque field sheets, serif display headings and ink buttons/stamps. Real high-resolution 3D mercenary showrooms are page centerpieces (actual committed LOD0 WW1 soldier/rifle GLBs in static on-change transparent SubViewports with MSAA 4x/FXAA/debanding/anisotropic filtering, overcast lighting and contact shadow) with compact 3D bust entries, hover/focus summaries and click/keyboard-expanded dossiers; active screens never use the old flat MercenaryModelPreview/MercenaryPortrait cards. DEPLOY has an ink-on-parchment Ancre/Juniper trench-sector map, transparent ink order rows, concise Muster + vertical roster selector, large showroom, kit drawer/side toggle (collapsed by default) and single Deploy; MERCENARIES has Roster Muster Roll + expanded dossier/treatment/retirement modal + ledger modal, Hiring free-draft/paid-notice mode toggle with persisted tiered notices (GBP 40/80/140), and Hall single-view tabs Hall of Fame/Roll of Honour/Veterans/Legacy fixtures/fund; LAN shows a signal board + idle/connected showroom Squad Muster, compact lineup and collapsed advisory Section Coverage; loading uses era-profile progress/status/plan with headless fast path and failure retry/return. Copy uses MERCENARIES/company terms while co-op Section Work/Section Coverage remain. Forward+ 1920x1080/1600x900/1280x720 v4 screenshots/contact sheets (16 shots, 2 sheets) were captured outside the repo under lookdev-shots/p2_ui/v4; manual visual/touch/accessibility sign-off is still pending.</li>
-                <li><strong>Company ledger &amp; progression:</strong> local v4 saves, deterministic 2-3 transparent orders, roster cap 3, free/tiered recruitment, personal traits and kit patterns, wounds/scars, deeds, Legend-Elect retirement, Hall of Fame/Veterans/Roll of Honour, cosmetic Legacy fixtures, Benevolent Fund, person-first Results/debrief, local journal and diagnostics. No levels/XP/classes/rarity/specializations/shared stash/gear shop/armory/equip/refresh/lock-in.</li>
-                <li><strong>LAN co-op:</strong> host/join/lock-in/start and host-authoritative mission state over ENet (1 host + up to 6 clients), with an embedded LAN tab plus standalone lobby screen; LAN currently routes to the legacy mission scene (WW1 trench co-op replication pending).</li>
-                <li><strong>Windows launcher/updater:</strong> windowless desktop shortcut, hidden async update check/apply with progress, and automatic relaunch.</li>
+                <li><strong>WW1 trench mission, solo:</strong> play the Somme/Ancre September 1916 sector from the normal flow - Deploy, load, fight the trench runtime, and settle the results (permadeath included).</li>
+                <li><strong>Your company:</strong> a 3-tab DEPLOY / MERCENARIES / LAN command shell with high-resolution 3D mercenary showrooms, a roster, recruitment, and a ledger.</li>
+                <li><strong>Combat that bites:</strong> real projectile travel and drop, aim down sights, body-zone hits, downed/bleed-out/revive rules, and no health regeneration.</li>
+                <li><strong>LAN co-op:</strong> host a lobby for 1 host + up to 6 friends (host + 6) over your local network. There is no matchmaking - bring your own LAN.</li>
               </ul>
             </div>
             <div class="card">
               <div class="tag">Known Gaps</div>
               <h3>Not ready yet</h3>
               <ul class="status-list list">
-                <li><strong>No recorded audio yet:</strong> a locally generated synthetic audio pass (52 WAVs) is wired to the legacy mission prototype plus a CC0 WW1 audio runtime module wired into the WW1 trench mission runtime and Feel Lab; it is not recorded WW1 foley or voice-over, and manual listening/spatialization/mix QA is still pending.</li>
-                <li><strong>Onboarding/settings:</strong> a skippable first-run Field Manual, replayable help/contextual hints, and a Profile / Saves &amp; Diagnostics screen are included; there is no separate 3D training range. Settings persists Master/Music/SFX/Ambient/UI volumes + mute, sensitivity, invert-Y, FOV, fullscreen, VSync, high-contrast UI, reduced motion, radio subtitles and primary-key rebinding; resolution/quality presets, UI scale, subtitle styling and full gamepad/axis rebinding are still missing.</li>
-                <li><strong>Enemy AI:</strong> local aggro/leash, telegraphed ranged fire, fire modes/reserve reloads, role profiles, perception states, local cover peek/regroup and suppression exist, but there is no NavMesh pathfinding, multi-unit squad pathing, destructible cover or enemy projectile ballistics.</li>
-                <li><strong>Co-op limits:</strong> the WW1 trench mission is solo-only (snapshot/action/revive hooks exist, no ENet replication; LAN still uses the legacy mission scene, session protocol v3); no matchmaking or mid-mission reconnect; legacy gameplay replication is partial (basic movement/enemy/objective snapshots). WW1 protocol v4 co-op/section work replication is pending. A real 2-PC LAN validation is still pending.</li>
-                <li><strong>Install/update QA:</strong> the installer and updater verify release checksums and roll back failed file applies locally, but a clean-PC install and published-release self-update smoke are still pending. If no versioned release is published yet, the installer/updater uses the main-archive fallback without a package checksum.</li>
-                <li><strong>Performance/UI QA:</strong> visibility ranges, lightweight scatter proxies, gated lights/sites and view-gated battlefield simulation are implemented; active UI screens use static on-change 3D showroom SubViewports (rendered only on change, disabled when hidden) plus backdrop shader/overlay motion that is skipped in headless/reduced-motion mode; old flat model-card/2D-preview components remain unused in-tree. Manual reference-hardware 1080p soak/visual/focus/contrast QA of the Phase 2 v4 UI pass, runtime quality presets, slow-disk timeout and a real 2-PC LAN start through loading remain pending.</li>
-                <li><strong>Phase 3-5 / other eras:</strong> the WW1 trench mission is playable solo, Phase 2 company UI/state/save v4 is merged on main <code>8582e6e</code>, and the post-playtest v4 real-3D-showroom/progressive-disclosure UI feedback pass is implemented and tested on branch <code>ww1/ui-mercenary-models</code> pending merge; Phase 3 trench runtime integration of resolved kit capabilities/Section Work mechanics (capability revive, team relief, crew tasks, scaling), Phase 4 WW1 protocol v4 co-op replication and Phase 5 tuning/manual QA/legacy cleanup remain pending, and Gates 1-5 are not signed off. Other eras are not playable yet, though the mission runtime/loading/result/side/copy/theme seams are data-driven for future eras (full multi-era UI tokenization/extra-era catalogs remain pending).</li>
+                <li><strong>No recorded audio yet:</strong> sound is synthetic audio (placeholder), not recorded foley or voice-over.</li>
+                <li><strong>Co-op is partial:</strong> the WW1 trench mission runtime is solo-only for now; LAN still plays the legacy WWII mission scene while WW1 co-op replication is built.</li>
+                <li><strong>Enemy AI is basic:</strong> local aggro, cover and suppression exist, but no full pathfinding or squad tactics yet.</li>
+                <li><strong>Settings depth:</strong> core options are in, but resolution presets, UI scale and full gamepad rebinding are still missing.</li>
               </ul>
             </div>
           </div>
@@ -329,7 +357,7 @@
           <div class="section-head">
             <p class="eyebrow">Play Now</p>
             <h2>Download Janus</h2>
-            <p>Grab the installer, rally your squad, and take your first contract. Early playtest build 0.1.0-playtest.16.</p>
+            <p>Grab the installer, rally your squad, and take your first contract. Early playtest build 0.1.0-playtest.17.</p>
           </div>
           <div class="download-box">
             <div>
@@ -339,9 +367,9 @@
                 <a class="btn btn-primary" href="Janus-Setup.exe" download>Download Janus-Setup.exe</a>
                 <a class="btn btn-secondary" href="https://github.com/andrewherubin/Janus">View on GitHub</a>
               </div>
-              <p class="small">Windows 10/11 x64 required. Internet connection needed for install and updates. The installer prefers the checksum-verified versioned release package when published and uses the documented main-archive fallback if no release artifact is available; update applies back up changed files and roll back on failure. Local saves are left untouched.</p>
-              <div class="notice"><strong>Windows SmartScreen:</strong> this unsigned early build may trigger a warning. If Windows asks, choose <em>More info</em> → <em>Run anyway</em>.</div>
-              <div class="notice"><strong>Found a bug?</strong> Report it on <a href="https://github.com/andrewherubin/Janus/issues">GitHub Issues</a> with your build version, steps, screenshot/video if possible, and whether it happened solo or in LAN co-op. Playtest docs: <a href="https://github.com/andrewherubin/Janus/blob/main/docs/PLAYTEST.md">PLAYTEST.md</a> · <a href="https://github.com/andrewherubin/Janus/blob/main/docs/KNOWN_ISSUES.md">KNOWN_ISSUES.md</a>.</div>
+              <p class="small">Windows 10/11 x64 required. Internet connection needed for install and updates. The installer prefers the verified versioned release package and uses a safe main-archive fallback when no versioned release is published yet. Updates back up changed files and roll back if something fails; saves are left untouched.</p>
+              <div class="notice"><strong>Windows SmartScreen:</strong> this unsigned early build may trigger a warning. If Windows asks, choose <em>More info</em> &rarr; <em>Run anyway</em>.</div>
+              <div class="notice"><strong>Found a bug?</strong> Report it on <a href="https://github.com/andrewherubin/Janus/issues">GitHub Issues</a> with your build version, steps, screenshot/video if possible, and whether it happened solo or in LAN co-op. Playtest docs: <a href="https://github.com/andrewherubin/Janus/blob/main/docs/PLAYTEST.md">PLAYTEST.md</a> &middot; <a href="https://github.com/andrewherubin/Janus/blob/main/docs/KNOWN_ISSUES.md">KNOWN_ISSUES.md</a>.</div>
             </div>
             <div>
               <h3>How to start</h3>
@@ -352,7 +380,7 @@
                 <li>Deploy, complete the contract, extract</li>
                 <li>Use <strong>Check for Updates</strong> on the boot screen to update</li>
               </ol>
-              <p class="small">Want to play with friends? Host a lobby on port 7000, share your LAN IP, have everyone lock in, then start. All players must be on the same version. Mid-mission reconnect is not available.</p>
+              <p class="small">Playing with friends? Host a lobby on port 7000, share your LAN IP, and have everyone lock in before you start. All players must be on the same version.</p>
             </div>
           </div>
         </div>
@@ -361,8 +389,8 @@
 
     <footer class="footer">
       <div class="wrap">
-        <div>© JANUS · <span style="color:#b8bea9">A co-op mercenary shooter by Andrew Herubin</span> · Early playtest 0.1.0-playtest.16</div>
-        <div><a href="https://github.com/andrewherubin/Janus/blob/main/docs/PLAYTEST.md">Playtest Guide</a> · <a href="https://github.com/andrewherubin/Janus">GitHub</a></div>
+        <div>&copy; JANUS &middot; <span style="color:#b8bea9">A co-op mercenary shooter by Andrew Herubin</span> &middot; Early playtest 0.1.0-playtest.17</div>
+        <div><a href="https://github.com/andrewherubin/Janus/blob/main/docs/PLAYTEST.md">Playtest Guide</a> &middot; <a href="https://github.com/andrewherubin/Janus">GitHub</a></div>
       </div>
     </footer>
   </body>

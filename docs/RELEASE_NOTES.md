@@ -1,5 +1,15 @@
 # Janus Release Notes
 
+## 0.1.0-playtest.17 (Early Playtest)
+
+**Status:** Early playtest slice, not feature-complete V1.
+**Date:** 2026-12-30
+
+No gameplay changes from `0.1.0-playtest.16`. This build bumps `VERSION` so the
+automatic release job can create a fresh `v0.1.0-playtest.17` tag, fixes the
+GitHub Pages deployment workflow (upload and deploy now run in separate jobs to
+avoid the artifact-listing race), and refreshes the download page copy.
+
 ## 0.1.0-playtest.16 (Early Playtest)
 
 **Status:** Early playtest slice, not feature-complete V1.

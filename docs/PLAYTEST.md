@@ -1,6 +1,6 @@
 # Janus Playtest Guide (Windows Early Build)
 
-**Current build:** `0.1.0-playtest.16` (`VERSION` file)
+**Current build:** `0.1.0-playtest.17` (`VERSION` file)
 **Status:** Early playtest slice; not feature-complete V1. See
 [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) for the canonical gap list and
 [`context/CURRENT_STATE.md`](context/CURRENT_STATE.md) for the source-of-truth
