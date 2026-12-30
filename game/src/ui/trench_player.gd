@@ -19,11 +19,6 @@ const Rules = preload("res://game/src/rules/ww1_trench_mission_rules.gd")
 
 const STAND_EYE_HEIGHT := 1.60
 const CROUCH_EYE_HEIGHT := 1.15
-const CROUCH_TRANSITION_S := 0.18
-const PEEK_EYE_HEIGHT := 3.10
-const PEEK_TRANSITION_S := 0.16
-const PEEK_FORWARD_LEAN_M := 0.22
-const PEEK_LATERAL_LEAN_M := 0.10
 const LOOK_SENSITIVITY := 0.0022
 const MAX_LOOK_PITCH_DEG := 80.0
 const LANDING_PITCH_PER_M := 70.0
@@ -81,8 +76,7 @@ var reload_in_progress: bool = false
 var yaw: float = 0.0
 var pitch: float = 0.0
 var crouch_blend: float = 0.0
-var peek_blend: float = 0.0
-var peek_active: bool = false
+var crouch_blend_vel: float = 0.0
 var landing_dip: float = 0.0
 var camera_recoil_pitch_deg: float = 0.0
 var camera_recoil_yaw_deg: float = 0.0
@@ -105,7 +99,6 @@ var _edge_grenade: bool = false
 var _edge_melee: bool = false
 var _edge_jump: bool = false
 var _crouch_key_down: bool = false
-var _peek_key_down: bool = false
 var _prev_jump_down: bool = false
 var kit_colliders: RefCounted = null
 var vertical_velocity: float = 0.0
@@ -380,8 +373,6 @@ func teleport_to(feet: Vector3, p_yaw_deg: float) -> void:
 	_view_motion_state = ViewMotionRules.initial_state()
 	_last_view_frame = {"state": _view_motion_state, "position": Vector3.ZERO, "rotation": Vector3.ZERO}
 	crouch_blend = 0.0
-	peek_blend = 0.0
-	peek_active = false
 	landing_dip = 0.0
 	camera_recoil_pitch_deg = 0.0
 	camera_recoil_yaw_deg = 0.0
@@ -440,11 +431,7 @@ func restore_from_snapshot(data: Dictionary) -> void:
 	camera_recoil_yaw_deg = float(data.get("camera_recoil_yaw_deg", 0.0))
 	shots_fired_total = maxi(0, int(data.get("shots_fired", 0)))
 	rng.state = int(data.get("rng_state", rng.state))
-	var restored_peek_blend: float = clampf(float(data.get("peek_blend", 0.0)), 0.0, 1.0)
-	var restored_peek_active: bool = bool(data.get("peek_active", false))
 	teleport_to(spawn_world, spawn_yaw_deg)
-	peek_blend = restored_peek_blend
-	peek_active = restored_peek_active
 	vertical_velocity = float(data.get("vertical_velocity", 0.0))
 	grounded = bool(data.get("grounded", true))
 	fall_peak_y = float(data.get("fall_peak_y", spawn_world.y))
@@ -513,8 +500,6 @@ func get_player_snapshot() -> Dictionary:
 		"jump_buffer_timer": jump_buffer_timer,
 		"coyote_timer": coyote_timer,
 		"movement": movement.snapshot(),
-		"peek_blend": peek_blend,
-		"peek_active": peek_active,
 		"timeline": {
 			"clock": timeline.clock,
 			"aim_blend": timeline.aim_blend,
@@ -574,23 +559,12 @@ func eye_world() -> Vector3:
 
 
 func _eye_height() -> float:
-	var base: float = lerpf(STAND_EYE_HEIGHT, CROUCH_EYE_HEIGHT, MovementRules.smooth_blend(crouch_blend))
-	var peek_s: float = MovementRules.smooth_blend(peek_blend)
-	return lerpf(base, PEEK_EYE_HEIGHT, peek_s)
+	return lerpf(STAND_EYE_HEIGHT, CROUCH_EYE_HEIGHT, MovementRules.smooth_blend(crouch_blend))
 
 
 func _eye_local_offset() -> Vector3:
-	var peek_s: float = MovementRules.smooth_blend(peek_blend)
 	var eye: float = _eye_height()
-	var forward_lean: float = PEEK_FORWARD_LEAN_M * peek_s
-	var right_lean: float = PEEK_LATERAL_LEAN_M * peek_s
-	var off_x: float = -sin(yaw) * forward_lean + cos(yaw) * right_lean
-	var off_z: float = -cos(yaw) * forward_lean - sin(yaw) * right_lean
-	return Vector3(off_x, eye, off_z)
-
-
-func is_peeking() -> bool:
-	return peek_active and peek_blend > 0.35
+	return Vector3(0.0, eye, 0.0)
 
 
 func _camera_world_xf() -> Transform3D:
@@ -704,9 +678,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if key == KEY_C or key == KEY_CTRL:
 			_crouch_key_down = key_event.pressed
 			return
-		if key == KEY_Q:
-			_peek_key_down = key_event.pressed
-			return
 		if key_event.pressed and not key_event.echo:
 			if key == KEY_R:
 				_edge_reload = true
@@ -733,7 +704,6 @@ func _hardware_input() -> Dictionary:
 		or Input.is_key_pressed(KEY_CTRL)
 		or Input.is_action_pressed("crouch")
 	)
-	var peek_held: bool = _peek_key_down or Input.is_key_pressed(KEY_Q)
 	var out := {
 		"move": move,
 		"look": look,
@@ -744,7 +714,6 @@ func _hardware_input() -> Dictionary:
 		"grenade": _edge_grenade,
 		"melee": _edge_melee,
 		"crouch_held": crouch_held,
-		"peek": peek_held,
 		"jump": _edge_jump,
 	}
 	_edge_fire = false
@@ -768,7 +737,6 @@ func _normalize_input(virt: Dictionary) -> Dictionary:
 		"grenade": bool(virt.get("grenade", false)),
 		"melee": bool(virt.get("melee", false)),
 		"crouch_held": bool(virt.get("crouch_held", virt.get("crouch_toggle", false))),
-		"peek": bool(virt.get("peek", false)),
 		"jump": bool(virt.get("jump", false)),
 	}
 
@@ -906,8 +874,6 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 	var aiming: bool = false
 	if not in_traversal:
 		var crouch_held: bool = bool(input["crouch_held"])
-		var peek_held: bool = bool(input["peek"])
-		peek_active = peek_held and not crouch_held and _peek_clearance_available()
 		var want_crouch: bool = crouch_held
 		var is_crouched: bool = str(movement.stance) == "crouch"
 		if want_crouch and not is_crouched:
@@ -929,7 +895,7 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 			_timeline_aim_input = aiming
 
 		var wants_sprint: bool = (
-			bool(input["sprint"]) and not aiming and not peek_active
+			bool(input["sprint"]) and not aiming
 			and move.y > 0.35 and move.length() > 0.1
 			and str(movement.stance) == "stand"
 		)
@@ -967,7 +933,6 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 				timeline.request_bolt_cycle()
 	else:
 		aiming = false
-		peek_active = false
 		if bool(movement.sprinting):
 			movement.request_sprint(false)
 
@@ -1100,9 +1065,14 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 
 	if delta > 0.0:
 		var target_blend: float = 1.0 if str(movement.stance) == "crouch" else 0.0
-		crouch_blend = move_toward(crouch_blend, target_blend, delta / CROUCH_TRANSITION_S)
-		var peek_target: float = 1.0 if peek_active else 0.0
-		peek_blend = move_toward(peek_blend, peek_target, delta / PEEK_TRANSITION_S)
+		var crouch_spring := ViewMotionRules.step_spring(
+			crouch_blend, crouch_blend_vel, target_blend,
+			ViewMotionRules.CROUCH_SPRING_STIFFNESS,
+			ViewMotionRules.CROUCH_SPRING_DAMPING,
+			delta
+		)
+		crouch_blend = crouch_spring.x
+		crouch_blend_vel = crouch_spring.y
 		landing_dip = MovementRules.recover_landing_dip(landing_dip, delta)
 		bloom = maxf(0.0, bloom - BLOOM_RECOVERY_PER_S * delta)
 
@@ -1249,8 +1219,6 @@ func _process_timeline_events(events: Array, snap: Dictionary) -> void:
 
 func _try_jump(in_traversal: bool) -> bool:
 	if in_traversal or movement == null or movement.traversal != null:
-		return false
-	if peek_active:
 		return false
 	if jump_buffer_timer <= 0.0:
 		return false
@@ -1549,25 +1517,7 @@ func hd_state() -> Dictionary:
 		"vertical_velocity": vertical_velocity,
 		"fall_height_last": last_fall_height,
 		"fall_damage_last": last_fall_damage,
-		"peeking": peek_active and peek_blend > 0.35,
-		"peek_blend": peek_blend,
 	}
-
-
-func _peek_clearance_available() -> bool:
-	if kit_colliders == null:
-		return true
-	var from_y: float = position.y + STAND_EYE_HEIGHT + 0.15
-	var span: float = maxf(0.05, (PEEK_EYE_HEIGHT - STAND_EYE_HEIGHT) - 0.15 + 0.10)
-	return not bool(kit_colliders.call(
-		"overlaps_capsule",
-		position.x,
-		position.z,
-		from_y,
-		span,
-		0.14,
-		-1.0e18
-	))
 
 
 func _stand_clearance_available() -> bool:

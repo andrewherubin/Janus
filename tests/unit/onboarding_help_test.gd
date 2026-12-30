@@ -102,7 +102,7 @@ func test_story_copy_catalog_covers_onboarding_and_company_identity() -> void:
 		all_text += " " + str(step_dict.get("title", "")) + " " + str(step_dict.get("body", ""))
 	var lower := all_text.to_lower()
 	for needle in [
-		"wasd", "mouse", "rmb", "r reload", "hold e", "space", "crouch", "peek",
+		"wasd", "mouse", "rmb", "r reload", "hold e", "space", "crouch",
 		"sprint", "revive", "permadeath", "extract", "defend", "traits", "pattern",
 		"ancre", "specialist", "contracted", "wounded", "roll of honour",
 	]:
@@ -151,12 +151,7 @@ func test_story_copy_avoids_forbidden_design_or_sci_fi_terms() -> void:
 	var controls := StoryCopy.controls_compact_line()
 	for needle in ["WASD move", "Space jump", "Shift sprint", "Ctrl/C crouch", "Mouse look", "LMB shoot", "RMB aim", "R reload", "Hold E interact", "Esc pause/menu"]:
 		assert_true(controls.contains(needle), "controls line missing %s" % needle)
-	assert_eq(StoryCopy.CONTROLS_REFERENCE.size(), 12)
-	var has_peek_ref := false
-	for row in StoryCopy.CONTROLS_REFERENCE:
-		if str((row as Dictionary).get("keys", "")).contains("Q") and str((row as Dictionary).get("action", "")).to_lower().contains("peek"):
-			has_peek_ref = true
-	assert_true(has_peek_ref, "controls reference should document hold-Q peek")
+	assert_eq(StoryCopy.CONTROLS_REFERENCE.size(), 11)
 
 
 func test_outcome_explanations_explain_cause_and_consequence() -> void:

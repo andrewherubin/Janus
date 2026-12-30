@@ -81,9 +81,6 @@ func test_movement_standards_and_ambient_contract() -> void:
 	assert_eq(float(move["fall_damage_max"]), 60.0)
 	assert_eq(float(move["fall_damage_min_health"]), 1.0)
 	assert_eq(str(move["crouch_mode"]), "hold")
-	assert_true(bool(move["peek_enabled"]))
-	assert_eq(float(move["peek_eye_height_m"]), 3.1)
-	assert_true(bool(move["peek_exposes_player"]))
 	var ambient: Dictionary = standards["ambient_battle"] as Dictionary
 	assert_true(bool(ambient["enabled"]))
 	assert_eq(int(ambient["friendly_actors"]), 18)
@@ -111,8 +108,7 @@ func test_movement_standards_and_ambient_contract() -> void:
 	for token in [
 		"_slide_on_steep_slope", "_drift_downhill_air", "_apply_fall_impact",
 		"fall_peak_y", "capsule_clear_of_rise", "FALL_SAFE_HEIGHT_M",
-		"PEEK_EYE_HEIGHT", "is_peeking", "_eye_local_offset", "crouch_held",
-		"_crouch_key_down", "_peek_key_down", "_peek_clearance_available",
+		"_eye_local_offset", "crouch_held", "_crouch_key_down",
 		"_stand_clearance_available",
 	]:
 		assert_true(player_src.contains(token), "player source missing %s" % token)

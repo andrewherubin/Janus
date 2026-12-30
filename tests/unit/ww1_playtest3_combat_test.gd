@@ -1,7 +1,7 @@
 extends "res://tests/framework/test_case.gd"
 
 ## Headless deterministic contract/fairness tests for the playtest-3 trench
-## combat pass: hold-to-crouch + peek stance copy/rules, enemy discovery/aim/
+## combat pass: hold-to-crouch stance copy/rules, enemy discovery/aim/
 ## first-shot/suppression fairness math, and the opposing trench garrison +
 ## shared incoming-shot boundary contracts.
 
@@ -29,42 +29,33 @@ func _json(path: String) -> Dictionary:
 	return parsed as Dictionary if parsed is Dictionary else {}
 
 
-func test_hold_crouch_peek_controls_and_copy() -> void:
+func test_hold_crouch_controls_and_copy() -> void:
 	var controls: String = Guidance.briefing_controls_text()
-	for token in ["C/Ctrl crouch (hold)", "Q peek (hold)", "LMB", "RMB", "R reload", "E interact", "Esc"]:
+	for token in ["C/Ctrl crouch (hold)", "LMB", "RMB", "R reload", "E interact", "Esc"]:
 		assert_true(controls.contains(token), "briefing controls missing %s" % token)
-	assert_true(controls.to_lower().contains("release"), "briefing explains releasing peek/crouch")
+	assert_true(controls.to_lower().contains("release"), "briefing explains releasing crouch")
 	var has_crouch_ref := false
-	var has_peek_ref := false
 	for row_v in StoryCopy.CONTROLS_REFERENCE:
 		var row: Dictionary = row_v as Dictionary
 		var keys: String = str(row.get("keys", ""))
 		var action: String = str(row.get("action", "")).to_lower()
 		if keys.contains("CTRL") and action.contains("crouch") and action.contains("hold"):
 			has_crouch_ref = true
-		if keys.contains("Q") and action.contains("peek"):
-			has_peek_ref = true
 	assert_true(has_crouch_ref, "Field Manual controls reference documents hold crouch")
-	assert_true(has_peek_ref, "Field Manual controls reference documents hold Q peek")
 	var objectives_body := ""
 	for step_v in StoryCopy.ONBOARDING_STEPS:
 		var step: Dictionary = step_v as Dictionary
 		if str(step.get("id", "")) == "objectives":
 			objectives_body = str(step.get("body", "")).to_lower()
 	assert_true(objectives_body.contains("hold ctrl/c to crouch"))
-	assert_true(objectives_body.contains("hold q to peek"))
 	var player_src: String = FileAccess.get_file_as_string(PLAYER_SCRIPT)
 	for token in [
-		"PEEK_EYE_HEIGHT := 3.10", "PEEK_FORWARD_LEAN_M", "PEEK_LATERAL_LEAN_M",
-		"PEEK_TRANSITION_S",
-		"_crouch_key_down", "_peek_key_down", "crouch_held", "is_peeking",
-		"_peek_clearance_available", "_stand_clearance_available",
+		"_crouch_key_down", "crouch_held", "_stand_clearance_available",
 	]:
 		assert_true(player_src.contains(token), "trench_player missing %s" % token)
-	assert_true(player_src.contains("key_event.pressed"), "crouch/peek input tracks key release")
-	assert_true(player_src.contains("KEY_C") and player_src.contains("KEY_CTRL") and player_src.contains("KEY_Q"))
+	assert_true(player_src.contains("key_event.pressed"), "crouch input tracks key release")
+	assert_true(player_src.contains("KEY_C") and player_src.contains("KEY_CTRL"))
 	var mission_src: String = FileAccess.get_file_as_string(MISSION_SCRIPT)
-	assert_true(mission_src.contains("if bool(hd.get(\"peeking\", false))"), "HUD status reports PEEK")
 	assert_false(mission_src.contains("\"crouch_toggle\"], false") or mission_src.contains("for key in [\"fire\", \"reload\", \"grenade\", \"melee\", \"crouch_toggle\", \"jump\"]"), "crouch is no longer cleared as a one-frame edge")
 
 

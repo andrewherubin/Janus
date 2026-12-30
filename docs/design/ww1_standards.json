@@ -892,15 +892,7 @@
     "stand_eye_height_m": 1.6,
     "crouch_eye_height_m": 1.15,
     "crouch_transition_s": 0.18,
-    "crouch_requires_clearance_to_stand": true,
-    "peek_enabled": true,
-    "peek_eye_height_m": 3.1,
-    "peek_forward_lean_m": 0.22,
-    "peek_lateral_lean_m": 0.1,
-    "peek_transition_s": 0.16,
-    "peek_exposes_player": true,
-    "peek_requires_clearance": true,
-    "peek_blocks_sprint": true
+    "crouch_requires_clearance_to_stand": true
   },
   "ballistics": {
     "model": "linear_drag_constant_gravity",

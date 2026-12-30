@@ -395,17 +395,6 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
     expect(movement.get("crouch_eye_height_m") == 1.15, "crouch eye height must stay 1.15 m")
     expect(movement.get("stand_eye_height_m") == 1.6, "stand eye height must stay 1.60 m")
     expect(movement.get("crouch_requires_clearance_to_stand") is True, "standing from crouch must require clearance")
-    expect(movement.get("peek_enabled") is True, "trench peek stance must be enabled")
-    expect(
-        2.7 <= movement.get("peek_eye_height_m", 0.0) <= 3.2,
-        "peek eye height must clear the ~5.8 m sandbag parapet from the trench floor",
-    )
-    expect(0.0 < movement.get("peek_forward_lean_m", 0.0) <= 0.35, "peek forward lean out of range")
-    expect(movement.get("peek_lateral_lean_m", 0.0) >= 0.0, "peek lateral lean must be non-negative")
-    expect(0.08 <= movement.get("peek_transition_s", 0.0) <= 0.3, "peek transition out of range")
-    expect(movement.get("peek_exposes_player") is True, "peeking must expose the player to enemy fire")
-    expect(movement.get("peek_requires_clearance") is True, "peek must respect overhead clearance")
-    expect(movement.get("peek_blocks_sprint") is True, "peeking must block sprint")
     expect(bool(gate0.get("movement_playtest_update", "")), "Gate 0 movement playtest revision must be recorded")
 
     fairness = data.get("combat_fairness", {})
