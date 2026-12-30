@@ -863,7 +863,7 @@ func _update_garrison_threat(rec: Dictionary, actor: Node3D, delta: float, tstat
 	rec["lost_player_t"] = 0.0
 	var delay: float = Rules.enemy_discovery_delay(
 		GARRISON_ENEMY_DATA, flat_dist, bool(tstate.get("crouched", false)),
-		bool(tstate.get("peeking", false)), bool(tstate.get("noisy", false))
+		bool(tstate.get("exposed", false)), bool(tstate.get("noisy", false))
 	)
 	var rate: float = Rules.enemy_awareness_rate(
 		true, bool(tstate.get("crouched", false)), bool(tstate.get("moving", false)),

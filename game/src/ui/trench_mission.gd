@@ -2649,14 +2649,12 @@ func _surface_at_world(p: Vector3) -> String:
 func get_combat_target_state() -> Dictionary:
 	if player == null or not is_instance_valid(player):
 		return {"alive": false}
-	var peeking: bool = bool(player.call("is_peeking"))
-	var exposed: bool = _is_exposed_pos(player.position) or peeking
+	var exposed: bool = _is_exposed_pos(player.position)
 	return {
 		"alive": bool(player.call("is_alive")),
 		"position": player.position,
 		"eye": player.eye_world(),
 		"exposed": exposed,
-		"peeking": peeking,
 		"crouched": str(player.movement.stance) == "crouch",
 		"moving": player.last_moved_distance > 0.0005,
 		"sprinting": bool(player.movement.sprinting),
@@ -2924,8 +2922,7 @@ func _update_enemies(delta: float) -> void:
 	var crouched: bool = str(player.movement.stance) == "crouch"
 	var moving: bool = player.last_moved_distance > 0.0005
 	var sprinting: bool = bool(player.movement.sprinting)
-	var p_peeking: bool = bool(player.call("is_peeking"))
-	var player_exposed: bool = player.is_alive() and (_is_exposed_pos(p_pos) or p_peeking)
+	var player_exposed: bool = player.is_alive() and _is_exposed_pos(p_pos)
 	var player_noisy: bool = _player_gunfire_alert_t > 0.0
 	var kept: Array = []
 	var overlay_candidates: Array = []
@@ -3172,7 +3169,7 @@ func _update_enemies(delta: float) -> void:
 			rec["aim_pose"] = true
 			rec["aim_t"] = float(rec["aim_t"]) + delta
 			rec["lost_los_t"] = 0.0
-			var settle: float = Rules.enemy_aim_settle_time(data, flat_dist, player_exposed or p_peeking)
+			var settle: float = Rules.enemy_aim_settle_time(data, flat_dist, player_exposed)
 			var role_bomber: bool = role == "bomber"
 			if role_bomber and flat_dist >= 7.0 and flat_dist <= 23.0 and float(rec["aim_t"]) >= 1.15 and float(rec["fire_cd"]) <= 0.0:
 				_enemy_throw_grenade(rec, p_pos)
@@ -3181,7 +3178,7 @@ func _update_enemies(delta: float) -> void:
 			elif float(rec["aim_t"]) >= settle and float(rec["fire_cd"]) <= 0.0 and role != "bomber":
 				var first_shot: bool = int(rec.get("shots_at_target", 0)) == 0
 				var suppression_amt: float = clampf(suppressed_t / maxf(0.1, ENEMY_SUPPRESSION_TIME_S), 0.0, 1.0)
-				_enemy_fire(rec, p_eye, flat_dist, crouched, moving, sprinting, is_pistol, player_exposed or p_peeking, first_shot, suppression_amt)
+				_enemy_fire(rec, p_eye, flat_dist, crouched, moving, sprinting, is_pistol, player_exposed, first_shot, suppression_amt)
 				rec["aim_t"] = 0.0
 				rec["shots_at_target"] = int(rec.get("shots_at_target", 0)) + 1
 				var base_cd: float = 1.25 if is_pistol else (3.15 if role == "sniper" else 2.45)
@@ -4072,10 +4069,7 @@ func _refresh_hud() -> void:
 	if bool(hd["downed"]):
 		status_parts.append("DOWN — BLEED-OUT %.1fs" % float(hd["bleed_timer"]))
 	else:
-		if bool(hd.get("peeking", false)):
-			status_parts.append("PEEK")
-		else:
-			status_parts.append("CROUCH" if str(hd["stance"]) == "crouch" else ("DOUBLE-TIME" if bool(hd["sprinting"]) else "STAND"))
+		status_parts.append("CROUCH" if str(hd["stance"]) == "crouch" else ("DOUBLE-TIME" if bool(hd["sprinting"]) else "STAND"))
 		if bool(hd["sprinting"]):
 			status_parts.append("STAMINA %d" % int(round(float(hd["stamina"]))))
 		else:

@@ -444,7 +444,7 @@ func test_enemy_ai_rules_roles_perception_cover_and_suppression() -> void:
 	)
 	assert_eq(
 		EnemyAIRules.movement_behavior(EnemyAIRules.ROLE_INFANTRY, EnemyAIRules.STATE_ENGAGE, false, 1.0, true, 9.0, 12.0),
-		EnemyAIRules.BEHAVIOR_PEEK
+		EnemyAIRules.BEHAVIOR_HOLD
 	)
 	assert_eq(
 		EnemyAIRules.movement_behavior(EnemyAIRules.ROLE_INFANTRY, EnemyAIRules.STATE_ENGAGE, true, 0.8, true, 9.0, 12.0),

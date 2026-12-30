@@ -34,7 +34,6 @@ const CONTROLS_REFERENCE: Array = [
 	{"keys": "SPACE", "action": "Jump"},
 	{"keys": "SHIFT", "action": "Sprint forward"},
 	{"keys": "CTRL / C", "action": "Crouch (hold to duck, release to stand)"},
-	{"keys": "Q", "action": "Peek over the parapet (hold; exposes head/muzzle)"},
 	{"keys": "LMB", "action": "Shoot"},
 	{"keys": "RMB", "action": "Aim down sights (no permanent reticle)"},
 	{"keys": "R", "action": "Reload"},
@@ -105,7 +104,7 @@ const ONBOARDING_STEPS: Array = [
 		"kicker": "MISSION",
 		"glyph": "flag",
 		"title": "HOLD E TO ACT",
-		"body": "WASD move, mouse look, LMB fire, RMB aim, R reload, Space jump, Shift sprint, hold Ctrl/C to crouch, hold Q to peek over the parapet. Clear, hold or defend the trench, then reach relief and hold E to extract.",
+		"body": "WASD move, mouse look, LMB fire, RMB aim, R reload, Space jump, Shift sprint, hold Ctrl/C to crouch. Clear, hold or defend the trench, then reach relief and hold E to extract.",
 		"keys": ["W A S D", "LMB", "RMB", "R", "E (HOLD)"],
 	},
 	{

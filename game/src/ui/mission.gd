@@ -10822,7 +10822,7 @@ func _enemy_intent(enemy: Dictionary, pos: Vector3, player_pos: Vector3, player_
 					desired = strafe * 0.35 - dir * 0.2
 					face_dir = dir
 			EnemyAIRules.TACTIC_OVERWATCH:
-				behavior = EnemyAIRules.BEHAVIOR_PEEK
+				behavior = EnemyAIRules.BEHAVIOR_HOLD
 				if has_cover and cover_dist > 0.6:
 					desired = cover_dir * 1.15
 				else:
@@ -10870,7 +10870,7 @@ func _enemy_intent(enemy: Dictionary, pos: Vector3, player_pos: Vector3, player_
 		if to_inspect.length() > 1.6:
 			desired = to_inspect.normalized() * 1.05
 			face_dir = to_inspect.normalized()
-			behavior = EnemyAIRules.BEHAVIOR_SEARCH if ai_state == EnemyAIRules.STATE_SEARCH else EnemyAIRules.BEHAVIOR_PEEK
+			behavior = EnemyAIRules.BEHAVIOR_SEARCH if ai_state == EnemyAIRules.STATE_SEARCH else EnemyAIRules.BEHAVIOR_HOLD
 		else:
 			var scan_time := maxf(0.0, float(enemy.get("idle_time", 0.0)) + delta)
 			enemy["idle_time"] = scan_time
