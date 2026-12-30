@@ -203,15 +203,21 @@ func set_objective(
 	_zone_radius = maxf(0.0, zone_radius)
 	_inside_zone = inside_zone
 	_apply_color()
-	if _label_text != text:
-		_label_text = text
-		_label.text = text
+	# "Go here" vs "in objective zone": outside shows a clear beacon; inside shows
+	# the objective perimeter/hold state without a noisy overhead beacon.
+	var display_text: String = text
+	if _inside_zone:
+		display_text = "HOLD HERE" if not _danger else "HOLD - UNDER ATTACK"
+	if _label_text != display_text:
+		_label_text = display_text
+		_label.text = display_text
 	var beacon_on: bool = not _inside_zone
 	_shaft.visible = beacon_on
 	_ring.visible = beacon_on
 	_ring_inner.visible = beacon_on
 	_glyph.visible = beacon_on
-	_label.visible = beacon_on
+	_label.visible = true
+	_label.position = Vector3(0.0, (_height + 0.52) if beacon_on else 1.6, 0.0)
 	if _perimeter != null:
 		_perimeter.visible = _zone_radius > 0.5
 		if _perimeter.visible:
@@ -249,12 +255,18 @@ func advance(dt: float, cam_pos: Vector3) -> void:
 		var show_zone: bool = _zone_radius > 0.5 and (dist < 42.0 or _inside_zone)
 		_perimeter.visible = show_zone
 		if show_zone:
-			var p_a: float = 0.86 + 0.14 * sin(_pulse * 2.6)
-			_perimeter_mat.albedo_color = Color(tint.r, tint.g, tint.b, (0.42 if _inside_zone else 0.22) * p_a)
-			var p_scale: float = _zone_radius * (1.0 + (0.012 * sin(_pulse * 2.6) if _inside_zone else 0.0))
+			# "In objective zone": perimeter is the main cue; keep it calm but clearly visible.
+			var p_a: float = 0.88 + 0.12 * sin(_pulse * (2.2 if _inside_zone else 2.6))
+			var p_alpha: float = (0.52 if _inside_zone else 0.22) * p_a
+			_perimeter_mat.albedo_color = Color(tint.r, tint.g, tint.b, p_alpha)
+			var p_scale: float = _zone_radius * (1.0 + (0.008 * sin(_pulse * 2.2) if _inside_zone else 0.0))
 			_perimeter.scale = Vector3(p_scale, 1.0, p_scale)
 	if _inside_zone:
+		# Hold-state label sits low over the objective area so it reads as "you are here / hold".
+		_label.pixel_size = clampf(dist * 0.00034, 0.0018, 0.030)
+		_label.modulate = COL_DANGER.lerp(COL_CREAM, 0.25) if _danger else Color(0.86, 0.93, 0.74, 0.96)
 		return
+	# "Go here" beacon: bob/pulse to draw the eye without adding extra UI noise.
 	var pulse: float = 1.0 + 0.08 * sin(_pulse * 3.4)
 	var scale_factor: float = clampf(dist * 0.075, 0.55, 9.0)
 	if kind == "secondary":
@@ -265,9 +277,11 @@ func advance(dt: float, cam_pos: Vector3) -> void:
 		scale_factor *= 0.82
 	_glyph.scale = Vector3.ONE * scale_factor * pulse
 	_glyph.rotation.y = _pulse * 0.55
-	_label.pixel_size = clampf(dist * 0.00040, 0.0019, 0.072)
+	_glyph.position = Vector3(0.0, _height + 0.32 + sin(_pulse * 2.2) * 0.05, 0.0)
+	_label.position = Vector3(0.0, _glyph.position.y + 0.24, 0.0)
+	_label.pixel_size = clampf(dist * 0.00042, 0.0020, 0.076)
 	var a: float = 0.86 + 0.14 * sin(_pulse * 3.4)
-	_shaft_mat.set_shader_parameter("alpha", (0.26 if _primary else 0.15) * a)
-	_ring_mat.albedo_color = Color(tint.r, tint.g, tint.b, (0.42 if _primary else 0.26) * a)
-	_ring.scale = Vector3.ONE * (1.0 + 0.035 * sin(_pulse * 3.4))
-	_ring_inner.scale = Vector3.ONE * (1.0 - 0.05 * sin(_pulse * 3.4))
+	_shaft_mat.set_shader_parameter("alpha", (0.30 if _primary else 0.17) * a)
+	_ring_mat.albedo_color = Color(tint.r, tint.g, tint.b, (0.48 if _primary else 0.28) * a)
+	_ring.scale = Vector3.ONE * (1.0 + 0.04 * sin(_pulse * 3.4))
+	_ring_inner.scale = Vector3.ONE * (1.0 - 0.06 * sin(_pulse * 3.4))

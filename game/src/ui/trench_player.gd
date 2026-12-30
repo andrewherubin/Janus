@@ -19,14 +19,17 @@ const Rules = preload("res://game/src/rules/ww1_trench_mission_rules.gd")
 
 const STAND_EYE_HEIGHT := 1.60
 const CROUCH_EYE_HEIGHT := 1.15
-const CROUCH_TRANSITION_S := 0.18
 const LOOK_SENSITIVITY := 0.0022
 const MAX_LOOK_PITCH_DEG := 80.0
 const LANDING_PITCH_PER_M := 70.0
 const LANDING_SPEED_TRIGGER := 0.28
+const LANDING_RECOVER_PER_S := 7.5
+const JUMP_TAKEOFF_KICK := 0.012
+const JUMP_TAKEOFF_PITCH_DEG := -0.55
 const FOOTSTEP_STRIDE_WALK := 0.82
 const FOOTSTEP_STRIDE_CROUCH := 0.64
 const FOOTSTEP_STRIDE_SPRINT := 1.18
+const FOOTSTEP_STRIDE_EXHAUSTED := 0.94
 const BLOOM_PER_SHOT := 0.55
 const BLOOM_MAX := 3.0
 const BLOOM_RECOVERY_PER_S := 4.0
@@ -77,7 +80,15 @@ var reload_in_progress: bool = false
 var yaw: float = 0.0
 var pitch: float = 0.0
 var crouch_blend: float = 0.0
+var crouch_blend_vel: float = 0.0
 var landing_dip: float = 0.0
+var landing_dip_target: float = 0.0
+var takeoff_lift: float = 0.0
+var takeoff_pitch_deg: float = 0.0
+var sprint_fov_nudge: float = 0.0
+var exhausted_breath_t: float = 0.0
+var exhausted_breath_amount: float = 0.0
+var sprint_readiness: float = 1.0
 var camera_recoil_pitch_deg: float = 0.0
 var camera_recoil_yaw_deg: float = 0.0
 var bloom: float = 0.0
@@ -92,6 +103,7 @@ var last_events: Array = []
 var _view_motion_state: Dictionary = {}
 var _last_view_frame: Dictionary = {}
 var _frame_ctx: Dictionary = {}
+var _last_step_dt: float = 0.016
 var _look_pixels: Vector2 = Vector2.ZERO
 var _edge_fire: bool = false
 var _edge_reload: bool = false
@@ -363,6 +375,7 @@ func teleport_to(feet: Vector3, p_yaw_deg: float) -> void:
 	_traversal_kind = ""
 	_traversal_ladder_blend = 0.0
 	_traversal_ladder_phase = 0.0
+	_last_step_dt = 0.016
 	yaw = deg_to_rad(p_yaw_deg)
 	pitch = 0.0
 	if movement != null:
@@ -374,6 +387,13 @@ func teleport_to(feet: Vector3, p_yaw_deg: float) -> void:
 	_last_view_frame = {"state": _view_motion_state, "position": Vector3.ZERO, "rotation": Vector3.ZERO}
 	crouch_blend = 0.0
 	landing_dip = 0.0
+	landing_dip_target = 0.0
+	takeoff_lift = 0.0
+	takeoff_pitch_deg = 0.0
+	sprint_fov_nudge = 0.0
+	exhausted_breath_t = 0.0
+	exhausted_breath_amount = 0.0
+	sprint_readiness = 1.0
 	camera_recoil_pitch_deg = 0.0
 	camera_recoil_yaw_deg = 0.0
 	bloom = 0.0
@@ -563,7 +583,8 @@ func _eye_height() -> float:
 
 
 func _eye_local_offset() -> Vector3:
-	return Vector3(0.0, _eye_height(), 0.0)
+	var eye: float = _eye_height()
+	return Vector3(0.0, eye, 0.0)
 
 
 func _camera_world_xf() -> Transform3D:
@@ -647,12 +668,24 @@ func _update_camera_nodes() -> void:
 	if not _last_view_frame.is_empty():
 		vm_pos = _last_view_frame.get("position", Vector3.ZERO) as Vector3
 		vm_rot = _last_view_frame.get("rotation", Vector3.ZERO) as Vector3
-	feel_pivot.position = vm_pos + Vector3(0.0, landing_dip, 0.0)
-	feel_pivot.rotation = vm_rot + Vector3(deg_to_rad(landing_dip * LANDING_PITCH_PER_M), 0.0, 0.0)
+	# Exhaustion breath adds a subtle readable weight cue (presentation only).
+	var breath: float = exhausted_breath_amount
+	var breath_pitch: float = sin(exhausted_breath_t * 2.4) * deg_to_rad(0.18 * breath)
+	var breath_roll: float = sin(exhausted_breath_t * 1.2 + 0.4) * deg_to_rad(0.10 * breath)
+	var breath_y: float = sin(exhausted_breath_t * 2.4) * (0.0015 * breath)
+	feel_pivot.position = vm_pos + Vector3(0.0, landing_dip + takeoff_lift + breath_y, 0.0)
+	feel_pivot.rotation = vm_rot + Vector3(
+		deg_to_rad(landing_dip * LANDING_PITCH_PER_M + takeoff_pitch_deg) + breath_pitch,
+		0.0,
+		breath_roll
+	)
 	var fov: float = float(TimelineScript.HIP_FOV_DEG)
 	if not last_snapshot.is_empty():
 		fov = float(last_snapshot.get("fov_deg", TimelineScript.HIP_FOV_DEG))
-	camera.fov = fov
+	# Small sprint/readiness FOV cue keeps speed/exertion readable without affecting rules.
+	fov = clampf(fov + sprint_fov_nudge, 35.0, 85.0)
+	var fov_dt: float = _last_step_dt if _last_step_dt > 0.0 else 0.016
+	camera.fov = lerpf(camera.fov, fov, clampf(1.0 - exp(-10.0 * fov_dt), 0.0, 1.0))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -847,6 +880,8 @@ func refresh_prompt_block(reason: String) -> void:
 
 func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 	var delta: float = clampf(dt, 0.0, 0.1)
+	if delta > 0.0:
+		_last_step_dt = delta
 	if not _initialized:
 		return last_snapshot
 	if not enabled or not is_alive():
@@ -1042,10 +1077,15 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 		if landed_fall_height > 0.0:
 			_apply_fall_impact(landed_fall_height)
 		if landed_impact > LANDING_IMPACT_MIN:
-			landing_dip = MovementRules.landing_dip_impulse(landed_impact)
+			# Smooth landing: blend toward an impact-scaled dip target (no snap).
+			var impact_dip: float = MovementRules.landing_dip_impulse(landed_impact)
+			landing_dip_target = minf(landing_dip_target, impact_dip)
+			landing_dip = lerpf(landing_dip, impact_dip, 0.65)
+			takeoff_lift = 0.0
+			takeoff_pitch_deg = 0.0
 			if rig != null:
 				rig.trigger_landing(landed_impact)
-			if _audio_ready and audio_bridge != null:
+			if _audio_ready and audio_bridge != null and audio_bridge.has_method("dispatch_landing"):
 				audio_bridge.dispatch_landing(landed_impact, weapon_id, position, float(timeline.clock))
 	if sprint_exhausted:
 		timeline.request_sprint(false)
@@ -1064,8 +1104,27 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 
 	if delta > 0.0:
 		var target_blend: float = 1.0 if str(movement.stance) == "crouch" else 0.0
-		crouch_blend = move_toward(crouch_blend, target_blend, delta / CROUCH_TRANSITION_S)
-		landing_dip = MovementRules.recover_landing_dip(landing_dip, delta)
+		var crouch_spring := ViewMotionRules.step_spring(
+			crouch_blend, crouch_blend_vel, target_blend,
+			ViewMotionRules.CROUCH_SPRING_STIFFNESS,
+			ViewMotionRules.CROUCH_SPRING_DAMPING,
+			delta
+		)
+		crouch_blend = crouch_spring.x
+		crouch_blend_vel = crouch_spring.y
+		# Smooth landing recovery (exponential) to avoid janky linear snap-back.
+		landing_dip_target = lerpf(landing_dip_target, 0.0, 1.0 - exp(-LANDING_RECOVER_PER_S * delta))
+		landing_dip = lerpf(landing_dip, landing_dip_target, 1.0 - exp(-LANDING_RECOVER_PER_S * delta))
+		if absf(landing_dip) < 0.0005:
+			landing_dip = 0.0
+			landing_dip_target = 0.0
+		# Takeoff cue decays smoothly.
+		takeoff_lift = lerpf(takeoff_lift, 0.0, 1.0 - exp(-9.0 * delta))
+		takeoff_pitch_deg = lerpf(takeoff_pitch_deg, 0.0, 1.0 - exp(-10.0 * delta))
+		if absf(takeoff_lift) < 0.0002:
+			takeoff_lift = 0.0
+		if absf(takeoff_pitch_deg) < 0.01:
+			takeoff_pitch_deg = 0.0
 		bloom = maxf(0.0, bloom - BLOOM_RECOVERY_PER_S * delta)
 
 	var rec: Dictionary = CombatBallistics.recover_recoil(camera_recoil_pitch_deg, camera_recoil_yaw_deg, float(profile.get("recoil_recovery", 8.5)), delta)
@@ -1089,6 +1148,38 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 		actual_dist = 0.0
 	last_moved_distance = actual_dist
 	last_speed_mps = speed
+
+	# Presentation-only exertion/readiness cues (no rule/balance changes).
+	var stamina_val: float = float(movement.stamina) if movement != null else 180.0
+	var stamina_max: float = float(movement.max_stamina) if movement != null and "max_stamina" in movement else 180.0
+	var stamina_ratio: float = clampf(stamina_val / maxf(stamina_max, 1.0), 0.0, 1.0)
+	var cooldown: float = float(movement.sprint_cooldown) if movement != null else 0.0
+	var exhausted: bool = sprint_exhausted or cooldown > 0.0 or stamina_ratio <= 0.08
+	var sprinting_now: bool = bool(movement.sprinting) if movement != null else false
+	var target_breath: float = 0.0
+	if exhausted:
+		target_breath = 1.0
+	elif sprinting_now:
+		target_breath = clampf(0.25 + (1.0 - stamina_ratio) * 0.55, 0.2, 0.75)
+	elif stamina_ratio < 0.45:
+		target_breath = clampf((0.45 - stamina_ratio) / 0.45 * 0.35, 0.0, 0.35)
+	exhausted_breath_amount = lerpf(exhausted_breath_amount, target_breath, 1.0 - exp(-3.5 * delta))
+	exhausted_breath_t += delta * lerpf(0.9, 1.35, exhausted_breath_amount)
+	# Sprint/readiness FOV and weapon inertia cues.
+	var sprint_blend_now: float = float(snap.get("sprint_blend", 0.0))
+	var aim_blend_now: float = float(snap.get("aim_blend", 0.0))
+	var target_fov_nudge: float = 0.0
+	if sprinting_now and speed > 0.5:
+		target_fov_nudge = lerpf(1.2, 2.8, clampf(speed / 4.2, 0.0, 1.0))
+	elif exhausted and speed > 0.2:
+		target_fov_nudge = -0.6
+	sprint_fov_nudge = lerpf(sprint_fov_nudge, target_fov_nudge, 1.0 - exp(-4.0 * delta))
+	var readiness_target: float = 1.0 - clampf(sprint_blend_now * 0.85 + (1.0 if sprinting_now else 0.0) * 0.1, 0.0, 1.0)
+	if exhausted:
+		readiness_target = minf(readiness_target, 0.82)
+	# ADS transition feel: slight settle when aiming in/out.
+	readiness_target *= lerpf(1.0, 0.96, clampf(absf(aim_blend_now - 0.5) * 0.15, 0.0, 0.08))
+	sprint_readiness = lerpf(sprint_readiness, readiness_target, 1.0 - exp(-6.0 * delta))
 	var sample: Dictionary = {
 		"active": enabled,
 		"grounded": grounded,
@@ -1101,7 +1192,21 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 	}
 	var vm_frame: Dictionary = ViewMotionRules.step(_view_motion_state, delta, sample)
 	_view_motion_state = vm_frame["state"] as Dictionary
-	_last_view_frame = vm_frame
+	var feel_frame: Dictionary = vm_frame.duplicate(true)
+	# Presentation-only: exhaustion / sprint-readiness adds readable weight and weapon sway.
+	var sway_scale: float = 1.0 + exhausted_breath_amount * 0.35 + (1.0 - sprint_readiness) * 0.20
+	if absf(sway_scale - 1.0) > 0.001:
+		var fp: Vector3 = feel_frame.get("position", Vector3.ZERO) as Vector3
+		var fr: Vector3 = feel_frame.get("rotation", Vector3.ZERO) as Vector3
+		feel_frame["position"] = Vector3(fp.x * sway_scale, fp.y * (1.0 + exhausted_breath_amount * 0.20), fp.z)
+		feel_frame["rotation"] = Vector3(fr.x * sway_scale, fr.y * sway_scale, fr.z * (1.0 + exhausted_breath_amount * 0.25))
+	# Subtle ADS settle cue: tiny dip when aim blend is mid-transition (no gameplay effect).
+	var aim_blend_now2: float = float(snap.get("aim_blend", 0.0))
+	var ads_settle: float = (1.0 - absf(aim_blend_now2 * 2.0 - 1.0)) * 0.0012
+	if ads_settle > 0.0:
+		var fp2: Vector3 = feel_frame.get("position", Vector3.ZERO) as Vector3
+		feel_frame["position"] = fp2 + Vector3(0.0, -ads_settle, 0.0)
+	_last_view_frame = feel_frame
 	var ctx: Dictionary = {
 		"crouch_blend": crouch_blend,
 		"look_yaw": yaw,
@@ -1125,17 +1230,31 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 		audio_bridge.sync_clock(float(timeline.clock))
 	if actual_dist > 0.0 and delta > 0.0 and speed > 0.15 and grounded:
 		var stride: float = FOOTSTEP_STRIDE_WALK
+		var exhausted_stride: bool = exhausted_breath_amount > 0.55 and not sprinting_now and crouch_blend <= 0.5
 		if crouch_blend > 0.5:
 			stride = FOOTSTEP_STRIDE_CROUCH
 		elif speed > 3.2:
 			stride = FOOTSTEP_STRIDE_SPRINT
+		elif exhausted_stride:
+			stride = FOOTSTEP_STRIDE_EXHAUSTED
+		# Slightly shorten stride as exhaustion rises for a heavier, labored cadence.
+		if exhausted_breath_amount > 0.2 and crouch_blend <= 0.5 and speed <= 3.2:
+			stride = lerpf(stride, FOOTSTEP_STRIDE_EXHAUSTED, clampf((exhausted_breath_amount - 0.2) / 0.8, 0.0, 0.45))
 		footstep_accum += actual_dist
 		while footstep_accum >= stride:
 			footstep_accum -= stride
 			footsteps_triggered += 1
-			if _audio_ready and audio_bridge != null:
+			if _audio_ready and audio_bridge != null and audio_bridge.has_method("dispatch_footstep"):
 				var surface: String = _surface_at(position.x, position.z)
-				audio_bridge.dispatch_footstep(surface, position, weapon_id, float(timeline.clock), speed)
+				# Pass effective speed so bridge volume scaling reflects sprint/crouch/exhaustion.
+				var audio_speed: float = speed
+				if crouch_blend > 0.5:
+					audio_speed = minf(audio_speed, 1.4)
+				elif exhausted_breath_amount > 0.55 and not sprinting_now:
+					audio_speed = maxf(1.6, audio_speed - 0.35)
+				elif sprinting_now:
+					audio_speed = maxf(audio_speed, 3.8)
+				audio_bridge.dispatch_footstep(surface, position, weapon_id, float(timeline.clock), audio_speed)
 	last_snapshot = snap
 	_update_camera_nodes()
 	return snap
@@ -1225,11 +1344,15 @@ func _try_jump(in_traversal: bool) -> bool:
 	grounded = false
 	jump_buffer_timer = 0.0
 	coyote_timer = 0.0
-	landing_dip = maxf(landing_dip, 0.018)
+	# Subtle takeoff cue: brief lift and upward pitch nudge (presentation only).
+	takeoff_lift = maxf(takeoff_lift, JUMP_TAKEOFF_KICK)
+	takeoff_pitch_deg = minf(takeoff_pitch_deg, JUMP_TAKEOFF_PITCH_DEG)
 	if rig != null and rig.has_method("trigger_landing"):
 		rig.trigger_landing(1.8)
 	if _audio_ready and audio_bridge != null and audio_bridge.has_method("dispatch_footstep"):
-		audio_bridge.dispatch_footstep(_surface_at(position.x, position.z), position, weapon_id, float(timeline.clock), 2.2)
+		# Use a takeoff surface stomp that reads a bit heavier than a normal step.
+		if audio_bridge.has_method("dispatch_footstep"):
+			audio_bridge.dispatch_footstep(_surface_at(position.x, position.z), position, weapon_id, float(timeline.clock), 2.8)
 	return true
 
 
@@ -1515,9 +1638,6 @@ func hd_state() -> Dictionary:
 		"fall_height_last": last_fall_height,
 		"fall_damage_last": last_fall_damage,
 	}
-
-
-
 
 
 func _stand_clearance_available() -> bool:

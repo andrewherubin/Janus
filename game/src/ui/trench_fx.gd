@@ -8,8 +8,8 @@ const TRACER_POOL := 24
 const PUFF_POOL := 128
 const FLASH_POOL := 8
 const PROJECTILE_TRAIL_POOL := 128
-const TRACER_LIFE_S := 0.095
-const FLASH_LIFE_S := 0.075
+const TRACER_LIFE_S := 0.11
+const FLASH_LIFE_S := 0.07
 
 var _tracers: Array = []
 var _puffs: Array = []
@@ -21,6 +21,7 @@ var _tracer_cursor: int = 0
 var _puff_cursor: int = 0
 var _flash_cursor: int = 0
 var _tracer_mat: StandardMaterial3D
+var _tracer_enemy_mat: StandardMaterial3D
 var _flash_mat: StandardMaterial3D
 var _tracer_mesh: CylinderMesh
 var _puff_mesh: QuadMesh
@@ -32,14 +33,21 @@ var spawned_total: int = 0
 func setup() -> void:
 	_tracer_mat = StandardMaterial3D.new()
 	_tracer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_tracer_mat.albedo_color = Color(1.0, 0.90, 0.62, 1.0)
+	_tracer_mat.albedo_color = Color(1.0, 0.92, 0.66, 1.0)
 	_tracer_mat.emission_enabled = true
-	_tracer_mat.emission = Color(1.0, 0.78, 0.40)
-	_tracer_mat.emission_energy_multiplier = 1.8
+	_tracer_mat.emission = Color(1.0, 0.82, 0.45)
+	_tracer_mat.emission_energy_multiplier = 2.1
 	_tracer_mat.disable_receive_shadows = true
+	_tracer_enemy_mat = StandardMaterial3D.new()
+	_tracer_enemy_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_tracer_enemy_mat.albedo_color = Color(1.0, 0.62, 0.38, 1.0)
+	_tracer_enemy_mat.emission_enabled = true
+	_tracer_enemy_mat.emission = Color(1.0, 0.46, 0.24)
+	_tracer_enemy_mat.emission_energy_multiplier = 1.7
+	_tracer_enemy_mat.disable_receive_shadows = true
 	_tracer_mesh = CylinderMesh.new()
-	_tracer_mesh.top_radius = 0.007
-	_tracer_mesh.bottom_radius = 0.011
+	_tracer_mesh.top_radius = 0.006
+	_tracer_mesh.bottom_radius = 0.013
 	_tracer_mesh.height = 1.0
 	_tracer_mesh.radial_segments = 5
 	_tracer_mesh.rings = 0
@@ -51,13 +59,13 @@ func setup() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visible = false
 		add_child(mi)
-		_tracers.append({"node": mi, "active": false, "t": 0.0, "life": TRACER_LIFE_S})
+		_tracers.append({"node": mi, "active": false, "t": 0.0, "life": TRACER_LIFE_S, "base_scale": Vector3.ONE})
 
 	_flash_mat = StandardMaterial3D.new()
 	_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_flash_mat.albedo_color = Color(1.0, 0.80, 0.46, 0.80)
+	_flash_mat.albedo_color = Color(1.0, 0.78, 0.44, 0.72)
 	_flash_mat.disable_receive_shadows = true
 	_flash_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	_flash_mesh = SphereMesh.new()
@@ -75,14 +83,14 @@ func setup() -> void:
 		add_child(fm)
 		var light: OmniLight3D = OmniLight3D.new()
 		light.name = "FlashLight_%d" % i
-		light.light_color = Color(1.0, 0.80, 0.52)
+		light.light_color = Color(1.0, 0.78, 0.48)
 		light.light_energy = 0.0
 		light.omni_range = 7.0
-		light.omni_attenuation = 1.6
+		light.omni_attenuation = 1.8
 		light.shadow_enabled = false
 		light.visible = false
 		add_child(light)
-		_flashes.append({"mesh": fm, "light": light, "active": false, "t": 0.0, "life": FLASH_LIFE_S})
+		_flashes.append({"mesh": fm, "light": light, "active": false, "t": 0.0, "life": FLASH_LIFE_S, "base_energy": 1.2, "base_scale": 0.45})
 
 	_proj_trail_mat = StandardMaterial3D.new()
 	_proj_trail_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -92,6 +100,9 @@ func setup() -> void:
 	_proj_trail_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_proj_trail_mat.disable_receive_shadows = true
 	_proj_trail_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	_proj_trail_mat.emission_enabled = true
+	_proj_trail_mat.emission = Color(1.0, 1.0, 1.0, 1.0)
+	_proj_trail_mat.emission_energy_multiplier = 0.35
 	_proj_mm = MultiMesh.new()
 	_proj_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_proj_mm.use_colors = true
@@ -173,7 +184,10 @@ func spawn_tracer(from: Vector3, to: Vector3, color: Color = Color(1.0, 0.86, 0.
 	entry["t"] = 0.0
 	entry["life"] = TRACER_LIFE_S
 	var node: MeshInstance3D = entry["node"] as MeshInstance3D
+	var enemy_like: bool = color.r > color.g + 0.08 and color.g < 0.72
+	node.material_override = _tracer_enemy_mat if enemy_like else _tracer_mat
 	_orient_tracer(node, from, to)
+	entry["base_scale"] = node.scale
 	node.visible = true
 	spawned_total += 1
 
@@ -188,26 +202,33 @@ func spawn_muzzle(pos: Vector3, scale_factor: float = 1.0) -> void:
 	entry["life"] = FLASH_LIFE_S
 	var mesh: MeshInstance3D = entry["mesh"] as MeshInstance3D
 	var light: OmniLight3D = entry["light"] as OmniLight3D
+	var s: float = maxf(0.35, scale_factor)
+	var base_scale: float = 0.56 * s
 	mesh.position = pos
-	mesh.scale = Vector3.ONE * maxf(0.35, scale_factor) * 0.62
+	mesh.scale = Vector3.ONE * base_scale
 	mesh.visible = true
 	light.position = pos + Vector3(0.0, 0.05, 0.0)
-	light.light_energy = 1.5 * maxf(0.4, scale_factor)
-	light.omni_range = 5.5 * maxf(0.6, scale_factor)
+	var base_energy: float = clampf(1.15 * s, 0.35, 2.6)
+	entry["base_energy"] = base_energy
+	entry["base_scale"] = base_scale
+	light.light_energy = base_energy
+	light.omni_range = clampf(4.8 * s, 2.5, 10.0)
 	light.visible = true
 	spawned_total += 1
 
 
 func spawn_gun_smoke(pos: Vector3, dir: Vector3, strength: float = 1.0) -> void:
 	var d: Vector3 = dir.normalized() if dir.length() > 0.001 else Vector3(0.0, 0.0, -1.0)
-	var base: Vector3 = pos + d * 0.07
+	var base: Vector3 = pos + d * 0.08
+	var s: float = clampf(strength, 0.25, 2.0)
+	# Quick muzzle wisp (reads as propellant) then a slower grey linger.
 	spawn_puff(
-		base, Color(0.56, 0.54, 0.49), 0.022 * strength, 0.13 * strength, 0.46,
-		d * 0.85 + Vector3(0.0, 0.24, 0.0), 0.26
+		base, Color(0.62, 0.59, 0.53), 0.018 * s, 0.10 * s, 0.30,
+		d * 0.95 + Vector3(0.0, 0.18, 0.0), 0.18
 	)
 	spawn_puff(
-		base + d * 0.06 + Vector3(0.0, 0.012, 0.0), Color(0.46, 0.44, 0.39),
-		0.030 * strength, 0.19 * strength, 0.66, d * 0.65 + Vector3(0.0, 0.38, 0.0), 0.19
+		base + d * 0.05 + Vector3(0.0, 0.01, 0.0), Color(0.44, 0.42, 0.38),
+		0.028 * s, 0.20 * s, 0.82, d * 0.45 + Vector3(0.0, 0.32, 0.0), 0.16
 	)
 
 
@@ -241,54 +262,76 @@ func spawn_puff(
 
 
 func spawn_impact(pos: Vector3, kind: String = "mud") -> void:
-	var color: Color = Color(0.44, 0.39, 0.31)
+	var color: Color = Color(0.40, 0.34, 0.27)
 	if kind == "stone" or kind == "rubble":
-		color = Color(0.56, 0.54, 0.49)
+		color = Color(0.58, 0.56, 0.51)
 	elif kind == "wood":
-		color = Color(0.46, 0.36, 0.25)
+		color = Color(0.50, 0.40, 0.28)
 	elif kind == "water":
-		color = Color(0.68, 0.72, 0.72)
-	spawn_puff(pos + Vector3(0.0, 0.08, 0.0), color, 0.12, 0.58, 0.60, Vector3(0.0, 0.75, 0.0), 0.54)
-	spawn_puff(pos + Vector3(0.05, 0.15, -0.03), color.lightened(0.12), 0.08, 0.38, 0.45, Vector3(0.1, 0.55, 0.08), 0.36)
+		color = Color(0.70, 0.74, 0.76)
+	elif kind == "metal":
+		color = Color(0.52, 0.52, 0.50)
+
+	if kind == "water":
+		spawn_puff(pos + Vector3(0.0, 0.05, 0.0), Color(0.74, 0.80, 0.84), 0.07, 0.30, 0.34, Vector3(0.0, 0.85, 0.0), 0.28)
+		spawn_puff(pos + Vector3(0.0, 0.10, 0.0), Color(0.82, 0.86, 0.88), 0.04, 0.18, 0.24, Vector3(0.0, 1.05, 0.0), 0.18)
+		return
+
+	# Core dirt/debris kick.
+	spawn_puff(pos + Vector3(0.0, 0.06, 0.0), color.darkened(0.08), 0.10, 0.44, 0.52, Vector3(0.0, 0.90, 0.0), 0.46)
+	# Lighter dust veil that lingers just long enough to read.
+	spawn_puff(pos + Vector3(0.04, 0.14, -0.02), color.lightened(0.18), 0.07, 0.34, 0.62, Vector3(0.12, 0.55, 0.06), 0.24)
 	if kind in ["stone", "rubble", "wood", "metal"]:
-		spawn_puff(pos + Vector3(0.0, 0.04, 0.0), Color(1.0, 0.84, 0.55), 0.05, 0.12, 0.10, Vector3(0.0, 0.35, 0.0), 0.55)
-		spawn_puff(pos + Vector3(0.0, 0.10, 0.0), Color(0.72, 0.70, 0.64), 0.05, 0.24, 0.35, Vector3(0.0, 0.45, 0.0), 0.22)
-	elif kind == "water":
-		spawn_puff(pos + Vector3(0.0, 0.06, 0.0), Color(0.78, 0.82, 0.84), 0.08, 0.32, 0.40, Vector3(0.0, 0.6, 0.0), 0.30)
+		# Brief spark/chip flash (kept small so it doesn't spam).
+		spawn_puff(pos + Vector3(0.0, 0.05, 0.0), Color(1.0, 0.86, 0.58), 0.04, 0.10, 0.09, Vector3(0.0, 0.28, 0.0), 0.42)
+		spawn_puff(pos + Vector3(0.0, 0.10, 0.0), Color(0.74, 0.72, 0.66), 0.04, 0.22, 0.32, Vector3(0.0, 0.42, 0.0), 0.16)
+	else:
+		# Soft mud mist.
+		spawn_puff(pos + Vector3(-0.03, 0.10, 0.02), color.lightened(0.10), 0.05, 0.24, 0.42, Vector3(-0.08, 0.48, 0.04), 0.18)
 
 
 func spawn_explosion(pos: Vector3, scale_factor: float = 1.0) -> void:
 	var s: float = maxf(0.5, scale_factor)
-	spawn_muzzle(pos + Vector3(0.0, 0.5 * s, 0.0), 3.2 * s)
-	for i in range(4):
-		var ang: float = float(i) * TAU / 4.0 + 0.4
-		var off: Vector3 = Vector3(cos(ang), 0.0, sin(ang)) * (0.45 * s + 0.15 * float(i % 2))
+	# Brief flash core (capped) then darker smoke/dirt body.
+	spawn_muzzle(pos + Vector3(0.0, 0.45 * s, 0.0), minf(2.8 * s, 4.5))
+	# Dirt burst skirt.
+	for i in range(3):
+		var ang: float = float(i) * TAU / 3.0 + 0.35
+		var off: Vector3 = Vector3(cos(ang), 0.0, sin(ang)) * (0.35 * s)
 		spawn_puff(
-			pos + Vector3(0.0, 0.35 * s, 0.0) + off,
-			Color(0.34, 0.32, 0.28) if i % 2 == 0 else Color(0.45, 0.40, 0.33),
-			0.35 * s,
-			2.2 * s + 0.55 * float(i % 2),
-			1.45 + 0.28 * float(i),
-			Vector3(off.x * 0.55, 1.45 * s + 0.30 * float(i), off.z * 0.55),
-			0.68
+			pos + Vector3(0.0, 0.28 * s, 0.0) + off,
+			Color(0.36, 0.31, 0.24),
+			0.28 * s,
+			1.55 * s,
+			0.95 + 0.12 * float(i),
+			Vector3(off.x * 0.75, 1.05 * s, off.z * 0.75),
+			0.52
 		)
-	spawn_puff(pos + Vector3(0.0, 0.2, 0.0), Color(0.29, 0.27, 0.24), 0.3 * s, 1.6 * s, 1.1, Vector3(0.0, 0.85, 0.0), 0.56)
-	spawn_puff(pos + Vector3(0.0, 0.6 * s, 0.0), Color(0.52, 0.48, 0.42), 0.18 * s, 1.0 * s, 1.8, Vector3(0.0, 0.45, 0.0), 0.24)
+	# Main smoke column.
+	spawn_puff(pos + Vector3(0.0, 0.25 * s, 0.0), Color(0.24, 0.22, 0.20), 0.34 * s, 1.8 * s, 1.35, Vector3(0.0, 1.25 * s, 0.0), 0.62)
+	spawn_puff(pos + Vector3(0.0, 0.75 * s, 0.0), Color(0.40, 0.37, 0.32), 0.24 * s, 1.35 * s, 1.85, Vector3(0.05, 0.85 * s, -0.03), 0.34)
+	# Lingering dust veil.
+	spawn_puff(pos + Vector3(0.0, 0.55 * s, 0.0), Color(0.52, 0.48, 0.42), 0.18 * s, 1.15 * s, 2.2, Vector3(0.0, 0.35 * s, 0.0), 0.18)
 
 
 func spawn_artillery_impact(pos: Vector3) -> void:
-	spawn_muzzle(pos + Vector3(0.0, 0.7, 0.0), 4.6)
+	# Big flash, but capped so distant shell spam doesn't blow out exposure.
+	spawn_muzzle(pos + Vector3(0.0, 0.8, 0.0), 3.8)
+	# Heavy dark earth column.
+	spawn_puff(pos + Vector3(0.0, 0.35, 0.0), Color(0.27, 0.25, 0.22), 0.55, 2.8, 1.9, Vector3(0.0, 2.2, 0.0), 0.66)
 	for i in range(3):
-		var off: Vector3 = Vector3(float(i - 1) * 0.7, 0.0, float((i + 1) % 2) * 0.45)
+		var off: Vector3 = Vector3(float(i - 1) * 0.75, 0.0, float((i + 1) % 2) * 0.5)
 		spawn_puff(
-			pos + off + Vector3(0.0, 0.4, 0.0),
-			Color(0.34, 0.32, 0.28).lightened(0.06 * float(i)),
-			0.5,
-			3.1 + 0.6 * float(i),
-			2.2 + 0.4 * float(i),
-			Vector3(off.x * 0.35, 3.0 + 0.5 * float(i), off.z * 0.3),
-			0.72
+			pos + off + Vector3(0.0, 0.45, 0.0),
+			Color(0.34, 0.31, 0.27).lightened(0.05 * float(i)),
+			0.42,
+			2.6 + 0.45 * float(i),
+			2.1 + 0.35 * float(i),
+			Vector3(off.x * 0.28, 2.3 + 0.45 * float(i), off.z * 0.28),
+			0.58
 		)
+	# High lingering dust cap.
+	spawn_puff(pos + Vector3(0.0, 1.2, 0.0), Color(0.50, 0.46, 0.40), 0.35, 2.2, 3.0, Vector3(0.12, 0.95, -0.08), 0.22)
 
 
 func advance(dt: float) -> void:
@@ -297,22 +340,34 @@ func advance(dt: float) -> void:
 		if not bool(entry["active"]):
 			continue
 		entry["t"] = float(entry["t"]) + dt
-		if float(entry["t"]) >= float(entry["life"]):
+		var life_t: float = float(entry["life"])
+		var t_norm: float = float(entry["t"]) / maxf(0.001, life_t)
+		var node_t: MeshInstance3D = entry["node"] as MeshInstance3D
+		if t_norm >= 1.0:
 			entry["active"] = false
-			(entry["node"] as MeshInstance3D).visible = false
+			node_t.visible = false
+			continue
+		# Fade by thinning the streak so it reads as a passing round, not a stuck line.
+		var fade: float = clampf(1.0 - t_norm, 0.0, 1.0)
+		var base_scale: Vector3 = entry.get("base_scale", node_t.scale) as Vector3
+		node_t.scale = Vector3(base_scale.x * (0.35 + 0.65 * fade), base_scale.y, base_scale.z * (0.35 + 0.65 * fade))
 	for entry_v in _flashes:
 		var flash: Dictionary = entry_v as Dictionary
 		if not bool(flash["active"]):
 			continue
 		var t: float = float(flash["t"]) + dt
 		flash["t"] = t
-		var k: float = clampf(1.0 - t / float(flash["life"]), 0.0, 1.0)
-		(flash["light"] as OmniLight3D).light_energy = 1.5 * k * k
-		if t >= float(flash["life"]):
+		var life_f: float = maxf(0.001, float(flash["life"]))
+		var k: float = clampf(1.0 - t / life_f, 0.0, 1.0)
+		var mesh_f: MeshInstance3D = flash["mesh"] as MeshInstance3D
+		var light_f: OmniLight3D = flash["light"] as OmniLight3D
+		light_f.light_energy = float(flash.get("base_energy", 1.2)) * k * k
+		mesh_f.scale = Vector3.ONE * float(flash.get("base_scale", 0.45)) * (0.55 + 0.45 * k)
+		if t >= life_f:
 			flash["active"] = false
-			(flash["mesh"] as MeshInstance3D).visible = false
-			(flash["light"] as OmniLight3D).visible = false
-			(flash["light"] as OmniLight3D).light_energy = 0.0
+			mesh_f.visible = false
+			light_f.visible = false
+			light_f.light_energy = 0.0
 	for entry_v in _puffs:
 		var puff: Dictionary = entry_v as Dictionary
 		if not bool(puff["active"]):
@@ -326,14 +381,20 @@ func advance(dt: float) -> void:
 			continue
 		var f: float = t2 / life
 		var ease_f: float = 1.0 - (1.0 - f) * (1.0 - f)
-		var pos: Vector3 = (puff["pos"] as Vector3) + (puff["vel"] as Vector3) * t2 * (1.0 - 0.35 * f)
+		var vel: Vector3 = puff["vel"] as Vector3
+		# Mild buoyancy + drag keeps smoke readable and avoids straight-up spam columns.
+		var rise: float = 0.18 * f
+		var drag: float = 1.0 - 0.45 * f
+		var pos: Vector3 = (puff["pos"] as Vector3) + Vector3(vel.x * drag, vel.y * (1.0 - 0.25 * f) + rise, vel.z * drag) * t2
 		var s: float = lerpf(float(puff["s0"]), float(puff["s1"]), ease_f)
 		var node: MeshInstance3D = puff["node"] as MeshInstance3D
 		node.position = pos
 		node.scale = Vector3.ONE * s
 		var base: Color = puff["color"] as Color
-		var alpha: float = float(puff["alpha"]) * (1.0 - f) * (1.0 - f)
-		(puff["mat"] as StandardMaterial3D).albedo_color = Color(base.r, base.g, base.b, alpha)
+		var fade_in: float = smoothstep(0.0, 0.18, f)
+		var fade_out: float = 1.0 - smoothstep(0.35, 1.0, f)
+		var alpha: float = float(puff["alpha"]) * fade_in * fade_out
+		(puff["mat"] as StandardMaterial3D).albedo_color = Color(base.r, base.g, base.b, clampf(alpha, 0.0, 1.0))
 
 
 ## Update the single MultiMesh projectile-trail pool from the runtime
@@ -364,12 +425,15 @@ func update_projectile_trails(projectiles: Array, camera_pos: Vector3, max_dista
 		var basis: Basis = Basis.IDENTITY
 		if absf(dir.y) < 0.999:
 			basis = Basis(Quaternion(Vector3.UP, dir))
-		var thickness: float = 0.55 if str(p.get("kind", "player")) == "player" else 0.8
+		var is_player: bool = str(p.get("kind", "player")) == "player"
+		# Player tracers read as bright brass; enemy as hotter orange-red. Keep both
+		# translucent so overlapping trails don't bloom into white blobs.
+		var thickness: float = 0.50 if is_player else 0.72
 		_proj_mm.set_instance_transform(count, Transform3D(basis.scaled(Vector3(thickness, streak_len, thickness)), mid))
-		if str(p.get("kind", "player")) == "player":
-			_proj_mm.set_instance_color(count, Color(1.0, 0.86, 0.52, 0.92))
+		if is_player:
+			_proj_mm.set_instance_color(count, Color(1.0, 0.90, 0.58, 0.78))
 		else:
-			_proj_mm.set_instance_color(count, Color(1.0, 0.55, 0.34, 0.88))
+			_proj_mm.set_instance_color(count, Color(1.0, 0.52, 0.28, 0.72))
 		count += 1
 	_proj_mm.visible_instance_count = count
 	_proj_mmi.visible = count > 0

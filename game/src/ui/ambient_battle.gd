@@ -59,6 +59,7 @@ var _flashes: Array = []
 var _tracer_cursor: int = 0
 var _flash_cursor: int = 0
 var _tracer_mat: StandardMaterial3D
+var _tracer_enemy_mat: StandardMaterial3D
 var _flash_mat: StandardMaterial3D
 var _tracer_mesh: CylinderMesh
 var _flash_mesh: PrimitiveMesh
@@ -136,8 +137,12 @@ func setup(
 func _build_pools() -> void:
 	_tracer_mat = StandardMaterial3D.new()
 	_tracer_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_tracer_mat.albedo_color = Color(1.0, 0.84, 0.54, 0.95)
+	_tracer_mat.albedo_color = Color(1.0, 0.88, 0.58, 0.88)
 	_tracer_mat.disable_receive_shadows = true
+	_tracer_enemy_mat = StandardMaterial3D.new()
+	_tracer_enemy_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_tracer_enemy_mat.albedo_color = Color(1.0, 0.62, 0.38, 0.82)
+	_tracer_enemy_mat.disable_receive_shadows = true
 	_tracer_mesh = CylinderMesh.new()
 	_tracer_mesh.top_radius = 1.0
 	_tracer_mesh.bottom_radius = 1.0
@@ -152,13 +157,14 @@ func _build_pools() -> void:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mi.visible = false
 		add_child(mi)
-		_tracers.append({"node": mi, "active": false, "t": 0.0, "life": 0.12})
+		_tracers.append({"node": mi, "active": false, "t": 0.0, "life": 0.12, "base_scale": Vector3.ONE})
 	_flash_mat = StandardMaterial3D.new()
 	_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_flash_mat.albedo_color = Color(1.0, 0.82, 0.5, 0.75)
+	_flash_mat.albedo_color = Color(1.0, 0.80, 0.48, 0.62)
 	_flash_mat.disable_receive_shadows = true
+	_flash_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	_flash_mesh = SphereMesh.new()
 	_flash_mesh.radius = 0.5
 	_flash_mesh.height = 1.0
@@ -172,7 +178,7 @@ func _build_pools() -> void:
 		fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		fm.visible = false
 		add_child(fm)
-		_flashes.append({"node": fm, "active": false, "t": 0.0, "life": 0.075})
+		_flashes.append({"node": fm, "active": false, "t": 0.0, "life": 0.075, "base_scale": 0.5})
 
 
 func _front_anchors_for_side(side_value: String) -> Array:
@@ -584,7 +590,7 @@ func _find_opponent_target(rec: Dictionary) -> Dictionary:
 	return best
 
 
-func _emit_tracer(from_pos: Vector3, to_pos: Vector3, thickness: float, life_s: float) -> void:
+func _emit_tracer(from_pos: Vector3, to_pos: Vector3, thickness: float, life_s: float, enemy_tint: bool = false) -> void:
 	if _tracers.is_empty():
 		return
 	var entry: Dictionary = _tracers[_tracer_cursor % _tracers.size()] as Dictionary
@@ -598,7 +604,9 @@ func _emit_tracer(from_pos: Vector3, to_pos: Vector3, thickness: float, life_s: 
 	var basis: Basis = Basis.IDENTITY
 	if absf(dir.y) < 0.999:
 		basis = Basis(Quaternion(Vector3.UP, dir))
+	node.material_override = _tracer_enemy_mat if enemy_tint else _tracer_mat
 	node.transform = Transform3D(basis.scaled(Vector3(thickness, length, thickness)), (from_pos + to_pos) * 0.5)
+	entry["base_scale"] = node.scale
 	node.visible = true
 	entry["active"] = true
 	entry["t"] = 0.0
@@ -613,7 +621,9 @@ func _emit_flash(pos: Vector3, size: float, life_s: float = 0.075) -> void:
 	_flash_cursor += 1
 	var node: MeshInstance3D = entry["node"] as MeshInstance3D
 	node.position = pos
-	node.scale = Vector3.ONE * maxf(0.05, size)
+	var s: float = maxf(0.05, size)
+	node.scale = Vector3.ONE * s
+	entry["base_scale"] = s
 	node.visible = true
 	entry["active"] = true
 	entry["t"] = 0.0
@@ -645,10 +655,10 @@ func _actor_fire(rec: Dictionary) -> void:
 		target_pos = pos + Vector3(_rng.randf_range(-2.0, 2.0), 1.0, _friendly_front_dir.y * 12.0 * (1.0 if is_friend else -1.0))
 	var dir: Vector3 = (target_pos - muzzle).normalized()
 	var miss: float = _rng.randf_range(0.25, 1.4)
-	var streak_len: float = _rng.randf_range(2.2, 4.4)
+	var streak_len: float = _rng.randf_range(2.4, 4.8)
 	var end_pos: Vector3 = muzzle + dir * streak_len + Vector3(_rng.randf_range(-miss, miss) * 0.12, _rng.randf_range(0.02, 0.16), _rng.randf_range(-miss, miss) * 0.12)
-	_emit_tracer(muzzle + dir * 0.05, end_pos, 0.016, 0.085)
-	_emit_flash(muzzle + dir * 0.12, 0.34 + _rng.randf_range(0.0, 0.18))
+	_emit_tracer(muzzle + dir * 0.05, end_pos, 0.018, 0.10, not is_friend)
+	_emit_flash(muzzle + dir * 0.12, 0.30 + _rng.randf_range(0.0, 0.14), 0.07)
 	actor.call("kick_fire")
 	if is_friend:
 		shots_friend += 1
@@ -863,7 +873,7 @@ func _update_garrison_threat(rec: Dictionary, actor: Node3D, delta: float, tstat
 	rec["lost_player_t"] = 0.0
 	var delay: float = Rules.enemy_discovery_delay(
 		GARRISON_ENEMY_DATA, flat_dist, bool(tstate.get("crouched", false)),
-		bool(tstate.get("exposed", false)), bool(tstate.get("noisy", false))
+		bool(tstate.get("peeking", false)), bool(tstate.get("noisy", false))
 	)
 	var rate: float = Rules.enemy_awareness_rate(
 		true, bool(tstate.get("crouched", false)), bool(tstate.get("moving", false)),
@@ -1131,31 +1141,42 @@ func _distant_side_origin(side_sign: float) -> Vector3:
 func _update_distant(delta: float) -> void:
 	_distant_tracer_t -= delta
 	var spawn_tracers: int = 0
-	while _distant_tracer_t <= 0.0 and spawn_tracers < 4:
-		_distant_tracer_t += _rng.randf_range(0.20, 0.52)
-		spawn_tracers += 1
+	while _distant_tracer_t <= 0.0 and spawn_tracers < 2:
+		# Mix single shots with occasional short bursts for life, then leave lulls.
+		var burst: int = 2 + (_rng.randi() % 2) if _rng.randf() < 0.22 else 1
+		_distant_tracer_t += _rng.randf_range(0.28, 0.72) if burst == 1 else _rng.randf_range(0.55, 1.10)
 		var friendly_sign: float = -1.0 if _own_front_z > 0.0 else 1.0
 		var enemy_sign: float = -friendly_sign
 		var from_friend: bool = _rng.randf() < 0.5
-		var origin: Vector3 = _distant_side_origin(friendly_sign if from_friend else enemy_sign)
-		var target: Vector3 = _distant_side_origin(enemy_sign if from_friend else friendly_sign)
-		# Slight upward arc toward a far aim point, drawing a short streak.
-		var dir: Vector3 = target - origin
-		if dir.length() < 1.0:
-			continue
-		dir = dir.normalized()
-		dir.y = clampf(dir.y + _rng.randf_range(0.05, 0.20), 0.0, 0.45)
-		dir = dir.normalized()
-		var offset: float = _rng.randf_range(0.0, 14.0)
-		var length: float = _rng.randf_range(14.0, 32.0)
-		var a: Vector3 = origin + dir * offset
-		var b: Vector3 = origin + dir * (offset + length)
-		_emit_tracer(a, b, _rng.randf_range(0.16, 0.34), 0.18)
-		_emit_flash(origin, _rng.randf_range(1.2, 2.4), 0.12)
-		shots_distant += 1
+		var origin_base: Vector3 = _distant_side_origin(friendly_sign if from_friend else enemy_sign)
+		var target_base: Vector3 = _distant_side_origin(enemy_sign if from_friend else friendly_sign)
+		for b_i in range(burst):
+			if spawn_tracers >= 2:
+				break
+			spawn_tracers += 1
+			var origin: Vector3 = origin_base + Vector3(_rng.randf_range(-1.8, 1.8), _rng.randf_range(-0.2, 0.4), _rng.randf_range(-1.8, 1.8))
+			var target: Vector3 = target_base + Vector3(_rng.randf_range(-6.0, 6.0), _rng.randf_range(-0.5, 1.0), _rng.randf_range(-6.0, 6.0))
+			# Slight upward arc toward a far aim point, drawing a short streak.
+			var dir: Vector3 = target - origin
+			if dir.length() < 1.0:
+				continue
+			dir = dir.normalized()
+			dir.y = clampf(dir.y + _rng.randf_range(0.04, 0.18), -0.02, 0.42)
+			dir = dir.normalized()
+			var offset: float = _rng.randf_range(0.0, 14.0)
+			var length: float = _rng.randf_range(12.0, 28.0)
+			var a: Vector3 = origin + dir * offset
+			var b: Vector3 = origin + dir * (offset + length)
+			var enemy_tint: bool = not from_friend
+			_emit_tracer(a, b, _rng.randf_range(0.14, 0.28), _rng.randf_range(0.14, 0.22), enemy_tint)
+			# Distant muzzle flash is occasional to avoid constant sparkles.
+			if b_i == 0 and _rng.randf() < 0.55:
+				_emit_flash(origin + dir * 0.8, _rng.randf_range(0.9, 1.8), 0.10)
+			shots_distant += 1
 	_distant_shell_t -= delta
 	if _distant_shell_t <= 0.0:
-		_distant_shell_t = _rng.randf_range(2.5, 5.2)
+		# Uneven cadence: occasional lull, occasional follow-up thump.
+		_distant_shell_t = _rng.randf_range(2.2, 6.0) if _rng.randf() < 0.78 else _rng.randf_range(1.2, 2.2)
 		var own_sign: float = 1.0 if _own_front_z > 0.0 else -1.0
 		var sign_shell: float = own_sign if _rng.randf() < 0.5 else -own_sign
 		var sx: float = _rng.randf_range(-118.0, 118.0)
@@ -1164,29 +1185,44 @@ func _update_distant(delta: float) -> void:
 		last_shell_pos = shell_pos
 		has_last_shell = true
 		var fx_node: Node = _mission.get("fx") as Node
+		var heavy: bool = _rng.randf() < 0.35
 		if fx_node != null:
 			fx_node.call("spawn_artillery_impact", shell_pos)
-			fx_node.call("spawn_puff", shell_pos + Vector3(0.0, 1.4, 0.0), Color(0.36, 0.34, 0.30), 1.4, 7.5, 4.4, Vector3(0.35, 2.6, 0.2), 0.66)
-			fx_node.call("spawn_puff", shell_pos + Vector3(0.6, 3.2, -0.4), Color(0.42, 0.39, 0.34), 0.8, 5.2, 3.6, Vector3(0.7, 3.0, 0.2), 0.46)
-		_emit_flash(shell_pos + Vector3(0.0, 1.4, 0.0), _rng.randf_range(2.8, 4.2), 0.16)
-		_emit_tracer(shell_pos + Vector3(_rng.randf_range(-3.0, -1.0), 1.0, 0.0), shell_pos + Vector3(_rng.randf_range(1.0, 3.0), 4.5, 0.0), 0.08, 0.14)
+			# Extra drifting smoke gives depth; keep count/caps bounded.
+			var smoke_scale: float = 1.15 if heavy else 0.85
+			fx_node.call(
+				"spawn_puff", shell_pos + Vector3(0.0, 1.2, 0.0),
+				Color(0.34, 0.32, 0.28), 1.1 * smoke_scale, 6.2 * smoke_scale,
+				4.6 + _rng.randf_range(0.0, 0.8), Vector3(_rng.randf_range(-0.2, 0.5), 2.2, _rng.randf_range(-0.2, 0.3)), 0.52
+			)
+			if heavy:
+				fx_node.call(
+					"spawn_puff", shell_pos + Vector3(0.6, 2.8, -0.4),
+					Color(0.44, 0.41, 0.36), 0.8, 4.8, 3.8,
+					Vector3(0.55, 2.6, 0.15), 0.34
+				)
+		_emit_flash(shell_pos + Vector3(0.0, 1.2, 0.0), _rng.randf_range(2.2, 3.6) if heavy else _rng.randf_range(1.6, 2.6), 0.14)
+		# A short dirt throw reads as impact direction without a bright line.
+		_emit_tracer(shell_pos + Vector3(_rng.randf_range(-2.4, -0.8), 0.8, _rng.randf_range(-0.4, 0.4)), shell_pos + Vector3(_rng.randf_range(0.8, 2.6), 3.8 + _rng.randf_range(0.0, 1.2), _rng.randf_range(-0.4, 0.4)), 0.07, 0.12, false)
 		shells_fired += 1
 		var audio: String = "artillery.distant.boom"
-		_audio(audio, shell_pos, _rng.randf_range(-14.0, -10.0), 2.8)
+		_audio(audio, shell_pos, _rng.randf_range(-15.0, -10.5), 2.4)
 	_distant_flare_t -= delta
 	if _distant_flare_t <= 0.0:
-		_distant_flare_t = _rng.randf_range(14.0, 24.0)
+		_distant_flare_t = _rng.randf_range(16.0, 30.0)
 		var f_sign: float = 1.0 if _rng.randf() < 0.5 else -1.0
 		var fx2: float = _rng.randf_range(-95.0, 95.0)
 		var fz: float = f_sign * _rng.randf_range(92.0, 140.0)
 		var fpos: Vector3 = Vector3(fx2, _field.ground_height(fx2, fz) + 2.0, fz)
 		var fx_node2: Node = _mission.get("fx") as Node
+		var red: bool = _rng.randf() < 0.45
+		var col: Color = Color(0.92, 0.36, 0.28) if red else Color(0.95, 0.93, 0.82)
 		if fx_node2 != null:
-			var red: bool = _rng.randf() < 0.5
-			var col: Color = Color(0.95, 0.34, 0.26) if red else Color(0.96, 0.94, 0.84)
-			fx_node2.call("spawn_puff", fpos, col, 0.5, 1.6, 4.2, Vector3(0.0, 5.5, 0.0), 0.72)
-			fx_node2.call("spawn_puff", fpos + Vector3(0.4, 6.5, -0.3), col.lightened(0.25), 0.3, 0.9, 3.0, Vector3(0.2, 2.6, 0.1), 0.55)
-		_emit_flash(fpos, 1.1, 0.25)
+			# Rising flare glow + small drifting smoke; subdued so it doesn't steal focus.
+			fx_node2.call("spawn_puff", fpos, col, 0.42, 1.3, 4.8, Vector3(_rng.randf_range(-0.1, 0.1), 4.8, _rng.randf_range(-0.1, 0.1)), 0.56)
+			fx_node2.call("spawn_puff", fpos + Vector3(0.2, 5.5, -0.2), col.lightened(0.22), 0.24, 0.72, 3.2, Vector3(0.15, 2.2, 0.05), 0.38)
+			fx_node2.call("spawn_puff", fpos + Vector3(0.0, 1.2, 0.0), Color(0.40, 0.39, 0.36), 0.18, 0.72, 3.4, Vector3(0.0, 0.8, 0.0), 0.16)
+		_emit_flash(fpos + Vector3(0.0, 0.6, 0.0), 0.9 if red else 1.0, 0.28)
 		flares_fired += 1
 
 
@@ -1196,17 +1232,29 @@ func _update_pools(delta: float) -> void:
 		if not bool(entry["active"]):
 			continue
 		entry["t"] = float(entry["t"]) + delta
-		if float(entry["t"]) >= float(entry["life"]):
+		var life_t: float = maxf(0.001, float(entry["life"]))
+		var k: float = clampf(1.0 - float(entry["t"]) / life_t, 0.0, 1.0)
+		var node: MeshInstance3D = entry["node"] as MeshInstance3D
+		if float(entry["t"]) >= life_t:
 			entry["active"] = false
-			(entry["node"] as MeshInstance3D).visible = false
+			node.visible = false
+			continue
+		var base: Vector3 = entry.get("base_scale", node.scale) as Vector3
+		node.scale = Vector3(base.x * (0.35 + 0.65 * k), base.y, base.z * (0.35 + 0.65 * k))
 	for entry_v in _flashes:
 		var entry: Dictionary = entry_v as Dictionary
 		if not bool(entry["active"]):
 			continue
 		entry["t"] = float(entry["t"]) + delta
-		if float(entry["t"]) >= float(entry["life"]):
+		var life_f: float = maxf(0.001, float(entry["life"]))
+		var kf: float = clampf(1.0 - float(entry["t"]) / life_f, 0.0, 1.0)
+		var fnode: MeshInstance3D = entry["node"] as MeshInstance3D
+		if float(entry["t"]) >= life_f:
 			entry["active"] = false
-			(entry["node"] as MeshInstance3D).visible = false
+			fnode.visible = false
+			continue
+		var bs: float = float(entry.get("base_scale", fnode.scale.x))
+		fnode.scale = Vector3.ONE * bs * (0.45 + 0.55 * kf)
 
 
 func shutdown() -> void:

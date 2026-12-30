@@ -38,6 +38,7 @@ const PROJECTILE_TERRAIN_SAMPLE_M := 0.45
 const PLAYER_HIT_CAPSULE_RADIUS_M := 0.32
 const ENEMY_EXPOSED_COVER_MAX := 0.35
 const MAX_EXPOSED_ADVANCERS := 4
+const PROBE_TELEGRAPH_LEAD_S := 6.0
 const ENEMY_EXPOSED_FIRE_RANGE_BONUS_M := 16.0
 const ENEMY_EXPOSED_TOP_DAMAGE_MULT := 1.25
 const ENEMY_SUPPRESSION_TIME_S := 2.2
@@ -61,12 +62,12 @@ const ROLE_LABELS := {
 	"listening_post": "Listening Post",
 }
 const PHASE_BANNERS := {
-	"prep": ["STAND TO", "Reconnoitre the line"],
-	"barrage": ["ZERO HOUR", "Creeping barrage away"],
-	"assault": ["OVER THE TOP", "Keep close behind the fire"],
+	"prep": ["STAND TO", "Reconnoitre the line and prepare to move"],
+	"barrage": ["ZERO HOUR", "Creeping barrage away — wait for it to lift"],
+	"assault": ["OVER THE TOP", "Keep close behind the fire and clear the objectives"],
 	"consolidate": ["CONSOLIDATE", "Dig in and watch No Man's Land"],
-	"counterattack": ["COUNTERATTACK", "Stand to the parapet"],
-	"relief": ["RELIEF", "Hand over the line"],
+	"counterattack": ["COUNTERATTACK", "Stand to the parapet and repel the waves"],
+	"relief": ["RELIEF", "Hand over the line and withdraw"],
 }
 const CLOCK_TEXT_PHASE := {
 	"prep": "PREP",
@@ -170,6 +171,7 @@ var _atmos_battle_played: int = 0
 var _atmos_last_event: String = ""
 var _probe_index: int = 0
 var _probe_spawned: int = 0
+var _probe_warned_index: int = 0
 var _wave_meta: Dictionary = {}
 var _was_bayonet_window: bool = false
 var _player_gunfire_alert_t: float = 0.0
@@ -1603,6 +1605,7 @@ func advance(dt: float) -> void:
 	_update_barrage(delta)
 	_update_atmosphere(delta)
 	_update_probe_spawns()
+	_update_probe_telegraph()
 	_update_enemies(delta)
 	_update_projectiles(delta)
 	_update_grenades(delta)
@@ -1627,25 +1630,25 @@ func _phase_banner(phase_name: String) -> Array:
 	if mission_kind == "assault":
 		match phase_name:
 			"prep":
-				return ["ZERO HOUR IN %s" % _format_time(_phase_remaining(state)), "Follow the brass beacon to Fire Bay I"]
+				return ["ZERO HOUR IN %s" % _format_time(_phase_remaining(state)), "Follow the brass beacon to Fire Bay I and stand to"]
 			"barrage":
-				return ["ZERO HOUR", "Creeping barrage away — wait for it to lift"]
+				return ["ZERO HOUR", "Creeping barrage away — wait for it to lift before going over"]
 			"assault":
-				return ["OVER THE TOP", "Clear Fire Bay I, then bomb the Dugout"]
+				return ["OVER THE TOP", "Clear Fire Bay I, then bomb the Dugout in order"]
 			"consolidate":
-				return ["STRONGPOINT TAKEN", "Dig in — counterattack forming"]
+				return ["STRONGPOINT TAKEN", "Dig in — the counterattack is forming"]
 			"counterattack":
-				return ["COUNTERATTACK", "Hold the strongpoint — repel the waves"]
+				return ["COUNTERATTACK", "Hold the strongpoint — repel every wave"]
 			"relief":
-				return ["WITHDRAW", "Reach the extraction point at rear staging"]
+				return ["WITHDRAW", "The line is handed over — reach the extraction point"]
 	else:
 		match phase_name:
 			"prep":
-				return ["STAND TO", "Hold Fire Bay I, Traverse and Strongpoint"]
+				return ["STAND TO", "Hold Fire Bay I, the Traverse and the Strongpoint"]
 			"assault":
 				return ["PROBE ATTACK", "Enemy probes crossing No Man's Land — defend the points"]
 			"consolidate":
-				return ["STAND TO", "Resupply — the main attack is forming"]
+				return ["STAND TO", "Resupply — the main counterattack is forming"]
 			"counterattack":
 				return ["COUNTERATTACK", "Hold all three points — repel the waves"]
 			"relief":
@@ -1688,6 +1691,7 @@ func _on_phase_entered(phase_name: String, initial: bool) -> void:
 	if phase_name == "assault" and mission_kind == "defense":
 		_probe_index = 0
 		_probe_spawned = 0
+		_probe_warned_index = 0
 		_play_3d("artillery.distant.boom", _world_enemy_front_3d(), -5.0)
 	if phase_name == "counterattack":
 		_play_2d("ui.metal.click", -5.0)
@@ -1776,14 +1780,14 @@ func _handle_sector_events(events: Array) -> void:
 				_on_dugout_detonated(str(data.get("dugout_id", "")))
 			"counterattack_warning":
 				var waves: int = int(data.get("waves", 1))
-				hud.show_banner("COUNTERATTACK IMMINENT", "%d waves forming up — stand to" % waves, 3.8)
+				hud.show_banner("COUNTERATTACK IMMINENT", "%d waves forming up — stand to all points" % waves, 3.8)
 				_play_2d("ui.field_telephone", -3.0)
 				_play_red_flare_fx()
 			"wave_spawned":
 				_spawn_wave_from_event(data)
 				var idx: int = int(data.get("index", 0))
 				var total_waves: int = _total_waves()
-				hud.show_banner("COUNTERATTACK — WAVE %d/%d" % [idx + 1, total_waves], "%d strong coming across No Man's Land" % int(data.get("size", 0)), 3.2)
+				hud.show_banner("COUNTERATTACK — WAVE %d/%d" % [idx + 1, total_waves], "%d attackers coming across No Man's Land" % int(data.get("size", 0)), 3.2)
 				_play_2d("ui.field_telephone", -4.0)
 			"wave_repelled":
 				var widx: int = int(data.get("index", 0))
@@ -1944,8 +1948,29 @@ func _update_probe_spawns() -> void:
 		_spawn_probe_entry(entry)
 		_probe_index += 1
 		_probe_spawned += 1
-		hud.show_banner("ENEMY PROBE", "Infantry moving through No Man's Land", 2.8)
+		var target_label: String = _role_label(str(entry.get("target_role", ""))).to_upper()
+		hud.show_banner("ENEMY PROBE", "Infantry moving through No Man's Land on %s" % target_label, 2.8)
 		_play_2d("ui.field_telephone", -6.0)
+
+
+func _update_probe_telegraph() -> void:
+	if mission_kind != "defense" or state.phase() != "assault" or mission_finished:
+		_probe_warned_index = _probe_index
+		return
+	var schedule: Array = Rules.defense_probe_schedule()
+	var elapsed_phase: float = state.phase_elapsed()
+	while _probe_warned_index < schedule.size():
+		var entry: Dictionary = schedule[_probe_warned_index] as Dictionary
+		var t: float = float(entry.get("time_s", 0.0))
+		if t - elapsed_phase > PROBE_TELEGRAPH_LEAD_S:
+			break
+		if t <= elapsed_phase:
+			_probe_warned_index += 1
+			continue
+		var target_label: String = _role_label(str(entry.get("target_role", ""))).to_upper()
+		hud.show_banner("PROBE FORMING", "Enemy infantry massing for %s — stand to" % target_label, 2.6)
+		_play_2d("ui.field_telephone", -6.0)
+		_probe_warned_index += 1
 
 
 func _update_interaction(delta: float) -> void:
@@ -3552,7 +3577,7 @@ func _defense_threat_prompt(ppos: Vector3) -> Dictionary:
 			var name_up: String = _role_label(str(entry["role"])).to_upper()
 			if float(info.get("capture", 0.0)) > 0.0:
 				return {"text": "ENEMY TAKING %s — STOP THEM NOW" % name_up, "target_id": target_id}
-			return {"text": "%s UNDER ATTACK — CLEAR THE ATTACKERS" % name_up, "target_id": target_id}
+			return {"text": "%s UNDER ATTACK — CLEAR THE ATTACKERS NOW" % name_up, "target_id": target_id}
 	return {}
 
 

@@ -6,17 +6,17 @@ extends RefCounted
 ## No engine nodes or mission state mutation here.
 
 const ASSAULT_STEPS := [
-	"1  March up from rear staging  — follow the trench and beacon to the front",
-	"2  Clear Fire Bay I  — cross No Man's Land behind the barrage",
-	"3  Bomb the Dugout  — clear defenders, HOLD E at the entrance",
+	"1  March up from rear staging  — follow the trench and brass beacon to the front",
+	"2  Clear Fire Bay I  — cross No Man's Land behind the creeping barrage",
+	"3  Bomb the Dugout  — clear defenders, then HOLD E to plant the charge",
 	"4  Clear the Traverse and Fire Bay II",
-	"5  Take the Strongpoint  — clear defenders, HOLD E to capture",
-	"6  Hold against the counterattack, then withdraw to the extraction point",
+	"5  Take the Strongpoint  — clear defenders, then HOLD E to capture",
+	"6  Hold the Strongpoint against the counterattack, then withdraw to extraction",
 ]
 const DEFENSE_STEPS := [
 	"1  March up from rear staging to the front line",
 	"2  Hold Fire Bay I, the Traverse and the Strongpoint",
-	"3  Repel the probes and three counterattack waves",
+	"3  Repel the probes, then three staged counterattack waves",
 	"4  After relief arrives, reach the rear staging extraction point to hand over",
 ]
 
@@ -55,8 +55,9 @@ static func briefing_summary(kind: String) -> String:
 		return (
 			"Dawn stand-to on the Juniper line. You start safe at rear staging — march up the "
 			+ "communication trench to the front. Hold Fire Bay I, the Traverse and the Strongpoint "
-			+ "through enemy probes and counterattack waves, then reach the rear staging extraction "
-			+ "point when relief arrives to hand over — when a point is threatened, the beacon turns red."
+			+ "through staged enemy probes and three counterattack waves, then reach the rear staging "
+			+ "extraction point when relief arrives to hand over — when a point is threatened, "
+			+ "the beacon turns red."
 		)
 	return (
 		"Zero hour is coming. You start safe at rear staging — march up the communication trench "

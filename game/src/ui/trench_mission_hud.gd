@@ -10,15 +10,17 @@ extends CanvasLayer
 const CompassScript = preload("res://game/src/ui/trench_compass.gd")
 const GuidanceOverlayScript = preload("res://game/src/ui/trench_guidance_overlay.gd")
 const MovementRules = preload("res://game/src/rules/ww1_movement_rules.gd")
-const FONT_COLOR := Color(0.93, 0.88, 0.76, 0.98)
-const FONT_BRASS := Color(0.90, 0.74, 0.43, 0.99)
-const FONT_DIM := Color(0.78, 0.74, 0.63, 0.84)
-const FONT_DANGER := Color(0.95, 0.53, 0.35, 0.98)
-const FONT_DONE := Color(0.72, 0.82, 0.55, 0.94)
+const FONT_COLOR := Color(0.94, 0.90, 0.79, 0.98)
+const FONT_BRASS := Color(0.92, 0.76, 0.44, 0.99)
+const FONT_DIM := Color(0.79, 0.75, 0.64, 0.86)
+const FONT_DANGER := Color(0.97, 0.56, 0.38, 0.99)
+const FONT_DONE := Color(0.72, 0.84, 0.56, 0.94)
 const SHADE_COLOR := Color(0.030, 0.034, 0.030, 0.62)
-const PANEL_BG := Color(0.030, 0.034, 0.030, 0.58)
-const PANEL_BORDER := Color(0.86, 0.76, 0.52, 0.34)
-const MAX_CHECK_ROWS := 8
+const PANEL_BG := Color(0.028, 0.032, 0.028, 0.60)
+const PANEL_BG_DANGER := Color(0.09, 0.04, 0.03, 0.64)
+const PANEL_BORDER := Color(0.86, 0.76, 0.52, 0.36)
+const PANEL_BORDER_DANGER := Color(0.96, 0.52, 0.34, 0.58)
+const MAX_CHECK_ROWS := 6
 
 const BAR_HEALTH_NORMAL := Color(0.72, 0.22, 0.18)
 const BAR_HEALTH_CRITICAL := Color(0.95, 0.45, 0.30)
@@ -92,6 +94,8 @@ var _result_visible: bool = false
 var _zone_blend: float = 0.0
 var _zone_target: float = 0.0
 var _zone_danger: float = 0.0
+var _objective_danger: bool = false
+var _pressure_flash: float = 0.0
 var _damage_dir_t: Array[float] = [0.0, 0.0, 0.0, 0.0]
 var _checklist_tone: Dictionary = {
 	"active": FONT_BRASS,
@@ -160,57 +164,64 @@ func _build() -> void:
 	guide_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gameplay_root.add_child(guide_overlay)
 
-	# Top-left objective card.
+	# Top-left objective card: compact hierarchy (phase kicker -> headline -> action/sub -> hint -> checklist).
 	objective_panel = Panel.new()
 	objective_panel.name = "ObjectiveCard"
-	objective_panel.position = Vector2(18.0, 12.0)
-	objective_panel.size = Vector2(396.0, 286.0)
+	objective_panel.position = Vector2(18.0, 14.0)
+	objective_panel.size = Vector2(378.0, 236.0)
 	objective_panel.add_theme_stylebox_override("panel", _make_panel_style(PANEL_BG, PANEL_BORDER))
 	objective_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gameplay_root.add_child(objective_panel)
 
-	phase_label = _make_label("", 13, FONT_BRASS)
-	phase_label.position = Vector2(34.0, 21.0)
-	phase_label.size = Vector2(368.0, 20.0)
+	phase_label = _make_label("", 12, FONT_DIM)
+	phase_label.position = Vector2(32.0, 22.0)
+	phase_label.size = Vector2(350.0, 18.0)
+	phase_label.clip_text = true
 	gameplay_root.add_child(phase_label)
 
-	objective_headline = _make_label("", 22, FONT_COLOR)
-	objective_headline.position = Vector2(34.0, 41.0)
-	objective_headline.size = Vector2(368.0, 30.0)
+	objective_headline = _make_label("", 24, FONT_COLOR)
+	objective_headline.position = Vector2(32.0, 40.0)
+	objective_headline.size = Vector2(350.0, 32.0)
 	objective_headline.clip_text = true
 	gameplay_root.add_child(objective_headline)
 
-	objective_sub = _make_label("", 15, FONT_BRASS)
-	objective_sub.position = Vector2(34.0, 72.0)
-	objective_sub.size = Vector2(368.0, 21.0)
+	objective_sub = _make_label("", 16, FONT_BRASS)
+	objective_sub.position = Vector2(32.0, 72.0)
+	objective_sub.size = Vector2(350.0, 22.0)
+	objective_sub.clip_text = true
 	gameplay_root.add_child(objective_sub)
 
-	objective_hint = _make_label("", 14, FONT_DIM)
-	objective_hint.position = Vector2(34.0, 95.0)
-	objective_hint.size = Vector2(366.0, 40.0)
+	objective_hint = _make_label("", 13, FONT_DIM)
+	objective_hint.position = Vector2(32.0, 96.0)
+	objective_hint.size = Vector2(350.0, 34.0)
 	objective_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	objective_hint.add_theme_constant_override("line_spacing", 2)
+	objective_hint.clip_text = true
+	objective_hint.max_lines_visible = 2
+	objective_hint.add_theme_constant_override("line_spacing", 1)
 	gameplay_root.add_child(objective_hint)
 
 	objective_sep = ColorRect.new()
-	objective_sep.color = Color(0.86, 0.76, 0.52, 0.30)
-	objective_sep.position = Vector2(34.0, 140.0)
-	objective_sep.size = Vector2(366.0, 1.0)
+	objective_sep.color = Color(0.86, 0.76, 0.52, 0.26)
+	objective_sep.position = Vector2(32.0, 136.0)
+	objective_sep.size = Vector2(350.0, 1.0)
 	objective_sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gameplay_root.add_child(objective_sep)
 
 	for i in range(MAX_CHECK_ROWS):
-		var row: Label = _make_label("", 16, FONT_COLOR)
-		row.position = Vector2(34.0, 146.0 + float(i) * 22.0)
-		row.size = Vector2(366.0, 21.0)
+		var row: Label = _make_label("", 15, FONT_COLOR)
+		row.position = Vector2(32.0, 142.0 + float(i) * 20.0)
+		row.size = Vector2(350.0, 20.0)
+		row.clip_text = true
 		row.visible = false
 		gameplay_root.add_child(row)
 		checklist_labels.append(row)
 
 	optional_label = _make_label("", 12, Color(0.72, 0.69, 0.60, 0.82))
-	optional_label.position = Vector2(34.0, 240.0)
-	optional_label.size = Vector2(366.0, 30.0)
+	optional_label.position = Vector2(32.0, 264.0)
+	optional_label.size = Vector2(350.0, 18.0)
 	optional_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	optional_label.clip_text = true
+	optional_label.max_lines_visible = 1
 	gameplay_root.add_child(optional_label)
 
 	# Top-centre compass + phase clock.
@@ -464,6 +475,20 @@ func set_bar_fill(fill: StyleBoxFlat, color: Color) -> void:
 	fill.bg_color = color
 
 
+func _format_zone_label(text: String, danger: bool, inside: bool) -> String:
+	var upper: String = text.to_upper()
+	if danger:
+		return "! " + text
+	if "NO MAN" in upper:
+		# Crossing/warning zones: make the action readable but not alarmist.
+		return "> " + text
+	if inside:
+		if "IN OBJECTIVE" in upper or "EXTRACTION" in upper:
+			return "HOLD  " + text
+		return "v " + text
+	return "> " + text
+
+
 func _build_briefing() -> void:
 	briefing_panel = Control.new()
 	briefing_panel.name = "Briefing"
@@ -679,36 +704,51 @@ func _apply_checklist(rows: Array) -> void:
 		if tone == "done":
 			glyph = "v"
 		elif tone == "active":
-			glyph = "*"
+			glyph = ">"
 		elif tone == "danger":
 			glyph = "!"
 		elif tone == "muted":
 			glyph = "."
-		row.text = "%s  %s" % [glyph, str(item.get("text", ""))]
+		row.text = "%s %s" % [glyph, str(item.get("text", ""))]
 		row.add_theme_color_override("font_color", _checklist_tone.get(tone, FONT_DIM) as Color)
-	var y: float = 146.0 + float(count) * 22.0
+	var list_top: float = 142.0
+	var row_h: float = 20.0
+	var y: float = list_top + float(maxi(count, 1)) * row_h
 	var opt_text: String = optional_label.text.strip_edges()
 	if optional_label.visible and opt_text != "":
-		optional_label.position = Vector2(34.0, y + 4.0)
-		y += 34.0
-	var panel_h: float = maxf(128.0, y + 8.0)
-	objective_panel.size = Vector2(396.0, panel_h)
+		optional_label.position = Vector2(32.0, y + 2.0)
+		y += 20.0
+	var panel_h: float = maxf(132.0, y + 10.0)
+	objective_panel.size = Vector2(378.0, panel_h)
+	# Keep separator aligned even when checklist is short.
+	objective_sep.position.y = 136.0
 
 
 func refresh(s: Dictionary) -> void:
+	var danger: bool = bool(s.get("objective_danger", false))
+	_objective_danger = danger
 	phase_label.text = str(s.get("phase_label", ""))
+	phase_label.add_theme_color_override("font_color", FONT_DANGER if danger else FONT_DIM)
 	objective_headline.text = str(s.get("objective_headline", ""))
-	objective_headline.add_theme_color_override("font_color", FONT_DANGER if bool(s.get("objective_danger", false)) else FONT_COLOR)
+	objective_headline.add_theme_color_override("font_color", FONT_DANGER if danger else FONT_COLOR)
 	objective_sub.text = str(s.get("objective_sub", ""))
-	objective_sub.add_theme_color_override("font_color", FONT_DANGER if bool(s.get("objective_danger", false)) else FONT_BRASS)
+	objective_sub.add_theme_color_override("font_color", FONT_DANGER if danger else FONT_BRASS)
 	objective_hint.text = str(s.get("objective_hint", ""))
+	objective_hint.add_theme_color_override("font_color", Color(0.92, 0.79, 0.68, 0.94) if danger else FONT_DIM)
 	optional_label.text = str(s.get("optional_text", ""))
 	optional_label.visible = optional_label.text != ""
 	optional_label.add_theme_color_override("font_color", FONT_DONE if bool(s.get("optional_done", false)) else Color(0.72, 0.69, 0.60, 0.82))
 	var rows: Array = s.get("checklist_rows", []) as Array
 	_apply_checklist(rows)
+	# Pressure styling: keep it readable but unmistakable under counterattack/defense pressure.
+	objective_panel.add_theme_stylebox_override("panel", _make_panel_style(PANEL_BG_DANGER if danger else PANEL_BG, PANEL_BORDER_DANGER if danger else PANEL_BORDER))
+	objective_sep.color = Color(0.96, 0.56, 0.38, 0.42) if danger else Color(0.86, 0.76, 0.52, 0.26)
 	clock_label.text = str(s.get("clock_text", ""))
 	wave_label.text = str(s.get("wave_text", ""))
+	var wave_upper: String = wave_label.text.to_upper()
+	var wave_danger: bool = danger or ("COUNTERATTACK" in wave_upper) or ("UNDER ATTACK" in wave_upper) or ("PROBE ATTACK" in wave_upper) or ("WAVE" in wave_upper and "REPELLED" not in wave_upper and "BROKEN" not in wave_upper)
+	wave_label.add_theme_color_override("font_color", FONT_DANGER if wave_danger else FONT_BRASS)
+	clock_label.add_theme_color_override("font_color", Color(0.95, 0.90, 0.78, 0.96) if not wave_danger else Color(0.96, 0.84, 0.72, 0.96))
 	var ammo_text: String = str(s.get("ammo_text", ""))
 	ammo_label.text = "# " + ammo_text if ammo_text != "" else ""
 	reserve_label.text = str(s.get("reserve_text", ""))
@@ -718,24 +758,30 @@ func refresh(s: Dictionary) -> void:
 		weapon_glyph = "R "
 	elif "BOLT" in weapon_state_text.to_upper():
 		weapon_glyph = "B "
-	elif "SPRINT" in weapon_state_text.to_upper():
+	elif "SPRINT" in weapon_state_text.to_upper() or "DOUBLE" in weapon_state_text.to_upper():
 		weapon_glyph = ">> "
 	elif "BAYONET" in weapon_state_text.to_upper():
 		weapon_glyph = "+ "
-	elif "DRY" in weapon_state_text.to_upper():
+	elif "DRY" in weapon_state_text.to_upper() or "EMPTY" in weapon_state_text.to_upper():
 		weapon_glyph = "0 "
+	elif "AIM" in weapon_state_text.to_upper():
+		weapon_glyph = "@ "
 	weapon_state_label.text = weapon_glyph + weapon_state_text
+	weapon_state_label.add_theme_color_override("font_color", FONT_DANGER if ("EMPTY" in weapon_state_text.to_upper() or "RELOAD" in weapon_state_text.to_upper()) else FONT_BRASS)
 	var status_text: String = str(s.get("status_text", ""))
 	var status_glyph: String = ""
-	if "CROUCH" in status_text.to_upper():
+	if "DOWN" in status_text.to_upper() or "BLEED" in status_text.to_upper():
+		status_glyph = "! "
+	elif "CROUCH" in status_text.to_upper():
 		status_glyph = "v "
-	elif "SPRINT" in status_text.to_upper():
+	elif "DOUBLE" in status_text.to_upper() or "SPRINT" in status_text.to_upper():
 		status_glyph = "> "
 	elif "WALK" in status_text.to_upper():
 		status_glyph = "-> "
 	elif "STAND" in status_text.to_upper():
 		status_glyph = "^ "
 	status_label.text = status_glyph + status_text
+	status_label.add_theme_color_override("font_color", FONT_DANGER if ("DOWN" in status_text.to_upper() or "BLEED" in status_text.to_upper() or "WINDED" in status_text.to_upper()) else FONT_DIM)
 	var kills: int = int(s.get("kills", -1))
 	kills_label.text = "Kills %d" % kills if kills >= 0 else ""
 	var low_ammo: bool = bool(s.get("low_ammo", false))
@@ -777,13 +823,8 @@ func refresh(s: Dictionary) -> void:
 	_zone_target = 1.0 if z_inside and z_txt != "" else 0.0
 	_zone_danger = 1.0 if bool(s.get("zone_danger", false)) else 0.0
 	if z_txt != "":
-		var zone_glyph: String = "* "
-		if "DANGER" in z_txt.to_upper() or "ENEMY" in z_txt.to_upper():
-			zone_glyph = "! "
-		elif "SAFE" in z_txt.to_upper() or "FRIENDLY" in z_txt.to_upper():
-			zone_glyph = "v "
-		zone_label.text = zone_glyph + z_txt
-	zone_label.add_theme_color_override("font_color", FONT_DANGER if bool(s.get("zone_danger", false)) else FONT_BRASS)
+		zone_label.text = _format_zone_label(z_txt, bool(s.get("zone_danger", false)), z_inside)
+	zone_label.add_theme_color_override("font_color", FONT_DANGER if bool(s.get("zone_danger", false)) else (Color(0.86, 0.92, 0.72, 0.96) if z_inside else FONT_BRASS))
 	_low_health = clampf(1.0 - float(s.get("health", 100.0)) / maxf(1.0, float(s.get("max_health", 100.0))) * 2.2, 0.0, 1.0)
 	if bool(s.get("downed", false)):
 		_low_health = 1.0
