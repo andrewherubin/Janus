@@ -3044,16 +3044,19 @@ func _update_enemies(delta: float) -> void:
 		var role: String = str(rec["role"])
 		var cover: float = float(rec.get("cover", _terrain_cover_at(pos)))
 		var enemy_exposed: bool = cover < ENEMY_EXPOSED_COVER_MAX
+		# Defenders in trench nodes should stay low/hidden when not engaged
+		if group == "defender" and not discovered_now and not bool(rec.get("alert", false)):
+			cover = maxf(cover, 0.85)
 		var move_speed_target: float = 0.0
 		var desired_yaw: float = float(rec["aim_yaw"])
 		var aiming: bool = false
 		var speed_base: float = Rules.enemy_speed(data)
-		if group == "wave" or group == "probe":
-			speed_base = maxf(speed_base, 2.75)
 		var target_pos: Vector3 = pos
 		var crouch_target: float = clampf(float(rec.get("crouch", 0.0)), 0.0, 1.0)
 		if group == "defender":
 			desired_yaw = float(rec["home_yaw"])
+			if not bool(rec.get("alert", false)) and not discovered_now:
+				crouch_target = maxf(crouch_target, 0.85)
 			if bool(rec["alert"]):
 				var tgt: Vector3 = rec["last_seen"] as Vector3
 				var d2: Vector2 = Vector2(tgt.x - pos.x, tgt.z - pos.z)
