@@ -796,45 +796,8 @@ def decimate_to(obj: bpy.types.Object, target_tris: int) -> int:
     return tri_count(obj)
 
 
-def _remove_stray_meshes(keep: Sequence[bpy.types.Object]) -> None:
-    keep_names = {o.name for o in keep}
-    for o in list(bpy.data.objects):
-        if o.type != "MESH":
-            continue
-        if o.name in keep_names:
-            continue
-        # Remove any mesh not explicitly kept (stray primitives/accidental meshes).
-        # Unlink from all collections first, then remove data-block.
-        try:
-            for c in list(o.users_collection):
-                c.objects.unlink(o)
-        except Exception:
-            pass
-        try:
-            bpy.data.objects.remove(o, do_unlink=True)
-        except ReferenceError:
-            # Object may already be removed; ignore.
-            pass
-
-
 def export_glb(arm_obj: bpy.types.Object, meshes: Sequence[bpy.types.Object], path: str) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    _remove_stray_meshes([arm_obj, *meshes])
-    # Hide and unlink any stray meshes so they are never exported.
-    for o in list(bpy.data.objects):
-        if o in (arm_obj, *meshes):
-            continue
-        try:
-            o.hide_set(True)
-            o.hide_render = True
-            for c in list(o.users_collection):
-                c.objects.unlink(o)
-        except Exception:
-            pass
-        try:
-            bpy.data.objects.remove(o, do_unlink=True)
-        except Exception:
-            pass
     bpy.ops.object.select_all(action="DESELECT")
     arm_obj.hide_set(False)
     arm_obj.hide_render = False
@@ -1338,6 +1301,14 @@ def cleanup_degenerate_geometry(obj: bpy.types.Object) -> None:
     obj.data.update()
 
 
+def ground_align_mesh(obj: bpy.types.Object, delta_z: float) -> None:
+    if abs(delta_z) < 1e-7:
+        return
+    for v in obj.data.vertices:
+        v.co.z += delta_z
+    obj.data.update()
+
+
 def sha256_file(path: str) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -1519,7 +1490,7 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
         garments.add_pocket(ctx, surf, "brit_tunic", angle_deg=-46.0, z_center=0.900, width=0.122, height=0.140, flap_height=0.046, pleat=True)
         garments.add_pocket(ctx, surf, "brit_tunic", angle_deg=46.0, z_center=0.900, width=0.122, height=0.140, flap_height=0.046, pleat=True)
         for side in (-1, 1):
-            garments.add_shoulder_strap(ctx, surf, side, "brit_tunic", width=0.040)
+            garments.add_shoulder_strap(ctx, surf, side, "brit_tunic", width=0.036)
         garments.build_sleeves(ctx, "brit_tunic", cuff_zone="brit_tunic", wrist_ease=0.012, shoulder_ease=0.016, cuff_band=True, cuff_button=True, cuff_len=0.050)
         garments.build_breeches(ctx, "brit_breeches", hem_z=0.456, waist_z=0.98)
         garments.build_puttees(ctx, "brit_puttee", z0=0.140, z1=0.490)
@@ -1550,7 +1521,7 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
         garments.add_pocket(ctx, surf, "ger_tunic", angle_deg=-45.0, z_center=0.915, width=0.122, height=0.140, flap_height=0.046, pleat=False, button_zone="ger_brass")
         garments.add_pocket(ctx, surf, "ger_tunic", angle_deg=45.0, z_center=0.915, width=0.122, height=0.140, flap_height=0.046, pleat=False, button_zone="ger_brass")
         for side in (-1, 1):
-            garments.add_shoulder_strap(ctx, surf, side, "ger_tunic", width=0.040)
+            garments.add_shoulder_strap(ctx, surf, side, "ger_tunic", width=0.036)
         garments.build_sleeves(ctx, "ger_tunic", cuff_zone="ger_tunic", wrist_ease=0.012, shoulder_ease=0.016, cuff_band=True, cuff_button=True, cuff_len=0.046)
         garments.build_breeches(ctx, "ger_breeches", hem_z=0.436, waist_z=0.98)
         for side in (-1, 1):
@@ -1705,6 +1676,11 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
     lod0.parent = None
     clean_weights_all(lod0, rig)
     cleanup_degenerate_geometry(lod0)
+    lod0_min_z = min(v.co.z for v in lod0.data.vertices) if lod0.data.vertices else 0.0
+    ground_delta = max(0.0, -lod0_min_z)
+    if ground_delta > 0.0:
+        ground_align_mesh(lod0, ground_delta)
+        log(f"LOD0 grounded: min_z {lod0_min_z:.4f} -> 0.0 (delta +{ground_delta:.4f} m)")
     for p in lod0.data.polygons:
         p.use_smooth = True
     # rename baked materials cleanly
@@ -1766,6 +1742,7 @@ def build_faction(faction: str, out_root: str, cache_root: str, args: argparse.N
         actual_lod2 = decimate_to(lod2, 5000)
     ensure_armature(lod2, rig)
     cleanup_degenerate_geometry(lod2)
+    ground_align_mesh(lod2, ground_delta)
     for p in lod2.data.polygons:
         p.use_smooth = True
     log(f"LOD2 tris={tri_count(lod2)} mats={[m.name for m in lod2.data.materials]}")
