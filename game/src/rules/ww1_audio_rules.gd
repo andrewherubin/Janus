@@ -7,7 +7,7 @@ extends RefCounted
 ## and logical layered-event aliases. No engine audio nodes are created here.
 
 const MANIFEST_PATH := "res://game/assets/eras/ww1/audio/ww1_audio_manifest.json"
-const MANIFEST_REL_PATH := "game/assets/ww1/audio/ww1_audio_manifest.json"
+const MANIFEST_REL_PATH := "game/assets/eras/ww1/audio/ww1_audio_manifest.json"
 const ASSET_RES_ROOT := "res://"
 const EXPECTED_SCHEMA := "janus-ww1-audio-manifest-v1"
 const EXPECTED_ERA := "ww1"

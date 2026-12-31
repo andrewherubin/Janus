@@ -31,8 +31,8 @@ ACTIONS_PATH = PARITY_DIR / "ww1_actions_cases.json"
 MOVEMENT_PATH = PARITY_DIR / "ww1_movement_cases.json"
 SECTOR_PATH = PARITY_DIR / "ww1_sector_cases.json"
 BALLISTICS_PATH = PARITY_DIR / "ww1_ballistics_cases.json"
-SECTOR_DATA_PATH = ROOT / "game" / "data" / "ww1" / "sector_ancre_juniper.json"
-MISSIONS_DATA_PATH = ROOT / "game" / "data" / "ww1" / "missions_ww1.json"
+SECTOR_DATA_PATH = ROOT / "game" / "data" / "eras" / "ww1" / "sector_ancre_juniper.json"
+MISSIONS_DATA_PATH = ROOT / "game" / "data" / "eras" / "ww1" / "missions_ww1.json"
 
 ROSTER = (
     "smle_no1_mk3",

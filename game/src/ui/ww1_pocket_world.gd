@@ -8,7 +8,7 @@ extends Node3D
 ## kit (MultiMesh per module sharing the 9-material palette). Heavy work is
 ## spread across frames (`build_async`) and reports load timings in `load_stats`.
 ## The 8-layer terrain shader, 2K atlases, 512 detail LUT and overcast HDRI sky
-## are shared with the 128 m look-dev patch under `res://game/assets/ww1/terrain/`.
+## are shared with the 128 m look-dev patch under `res://game/assets/eras/ww1/terrain/`.
 
 signal progress(stage: String, fraction: float)
 signal world_ready

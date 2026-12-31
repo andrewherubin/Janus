@@ -2,16 +2,16 @@
 
 Reads the retarget JSON emitted by tools/ww1_anim/retarget_ual.py and the
 compiled Godot AnimationLibrary resource, then writes:
-  - game/assets/ww1/animations/manifest.json
-  - game/assets/ww1/animations/PROVENANCE.md
+  - game/assets/eras/ww1/animations/manifest.json
+  - game/assets/eras/ww1/animations/PROVENANCE.md
 
 Pure standard-library Python; deterministic output for identical inputs.
 
 Usage:
   python tools/ww1_anim/build_manifest.py \
       --src C:/Users/Andrew/AppData/Local/Temp/opencode/ww1_anim_work/retargeted_ual.json \
-      --library game/assets/ww1/animations/ww1_animation_library.res \
-      --out-dir game/assets/ww1/animations
+      --library game/assets/eras/ww1/animations/ww1_animation_library.res \
+      --out-dir game/assets/eras/ww1/animations
 """
 
 from __future__ import annotations
@@ -274,7 +274,7 @@ def build_manifest(src_doc: dict, library_path: Path, out_dir: Path) -> dict:
             "fps": src_doc["fps"],
             "root_motion": "in-place (Root stays at rest; pelvis translation carries vertical bob/offset). Traversal clips carry vertical rise in the pelvis track, not root motion.",
             "finger_tracks": "UAL finger bones 01-03 (30 finger bones) retargeted with world-delta + rest-axis alignment; no finger tracks are hand-authored yet.",
-            "hand_pose_note": "Grip presets (game/assets/ww1/characters/grip_poses.json) are not baked into these clips; future AnimationTree additive/filter layer should override fingers for rifle grips.",
+            "hand_pose_note": "Grip presets (game/assets/eras/ww1/characters/grip_poses.json) are not baked into these clips; future AnimationTree additive/filter layer should override fingers for rifle grips.",
         },
         "sources": sources_out,
         "source_clip_inventory_standard_free": available,
@@ -390,7 +390,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--src", required=True, help="Retarget JSON emitted by retarget_ual.py")
     parser.add_argument("--library", required=True, help="Compiled AnimationLibrary .res path")
-    parser.add_argument("--out-dir", default="game/assets/ww1/animations")
+    parser.add_argument("--out-dir", default="game/assets/eras/ww1/animations")
     args = parser.parse_args(argv)
     src_doc = json.loads(Path(args.src).read_text(encoding="utf-8"))
     library_path = Path(args.library)

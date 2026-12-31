@@ -30,7 +30,7 @@ from typing import Any, Dict, List
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[1]
-TERRAIN_DIR = REPO_ROOT / "game" / "assets" / "ww1" / "terrain"
+TERRAIN_DIR = REPO_ROOT / "game" / "assets" / "eras" / "ww1" / "terrain"
 TERRAIN_SHADER = REPO_ROOT / "game" / "shaders" / "ww1" / "terrain_ww1.gdshader"
 WATER_SHADER = REPO_ROOT / "game" / "shaders" / "ww1" / "water_puddle.gdshader"
 PREFIX = "terrain_patch_128m"

@@ -6,7 +6,7 @@ influence cap, embedded texture dimensions, manifest/provenance files and LOD
 budget compliance.
 
 Usage:
-  python tools/ww1_art/validate_ww1_characters.py --dir game/assets/ww1/characters
+  python tools/ww1_art/validate_ww1_characters.py --dir game/assets/eras/ww1/characters
 """
 from __future__ import annotations
 
@@ -349,7 +349,7 @@ def validate_faction(root: Path, faction: str, standards: dict, errors: List[str
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dir", default=str(REPO_ROOT / "game" / "assets" / "ww1" / "characters"))
+    ap.add_argument("--dir", default=str(REPO_ROOT / "game" / "assets" / "eras" / "ww1" / "characters"))
     ap.add_argument("--json-out", default="")
     args = ap.parse_args()
     standards = json.loads(STANDARDS_PATH.read_text(encoding="utf-8"))

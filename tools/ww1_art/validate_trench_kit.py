@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-KIT_DIR = REPO_ROOT / "game" / "assets" / "ww1" / "trench_kit"
+KIT_DIR = REPO_ROOT / "game" / "assets" / "eras" / "ww1" / "trench_kit"
 STANDARDS_PATH = REPO_ROOT / "docs" / "design" / "ww1_standards.json"
 
 GLB_MAGIC = 0x46546C67

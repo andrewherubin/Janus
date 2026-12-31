@@ -2,7 +2,7 @@
 
 Defines the 256 x 320 m playable pocket compiled inside the 1024 m
 `ancre_trois_tilleuls` sector context. Coordinates are pocket-local metres,
-identical to the node positions in `game/data/ww1/sector_ancre_juniper.json`:
+identical to the node positions in `game/data/eras/ww1/sector_ancre_juniper.json`:
 x in [-128, 128] (frontage) and z in [-160, 160] (depth). British line is at
 z=+90 facing No Man's Land (-z), German line is at z=-90 facing +z; the German
 side geometry is the exact 180 degree rotation `(x, z) -> (-x, -z)` of the

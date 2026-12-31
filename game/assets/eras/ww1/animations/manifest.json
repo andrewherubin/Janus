@@ -143,7 +143,7 @@
     "fps": 30,
     "root_motion": "in-place (Root stays at rest; pelvis translation carries vertical bob/offset). Traversal clips carry vertical rise in the pelvis track, not root motion.",
     "finger_tracks": "UAL finger bones 01-03 (30 finger bones) retargeted with world-delta + rest-axis alignment; no finger tracks are hand-authored yet.",
-    "hand_pose_note": "Grip presets (game/assets/ww1/characters/grip_poses.json) are not baked into these clips; future AnimationTree additive/filter layer should override fingers for rifle grips."
+    "hand_pose_note": "Grip presets (game/assets/eras/ww1/characters/grip_poses.json) are not baked into these clips; future AnimationTree additive/filter layer should override fingers for rifle grips."
   },
   "sources": {
     "ual1": {

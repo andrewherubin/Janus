@@ -40,6 +40,7 @@ var player_count := 1
 var scaling_bracket := 1
 # Phase 4: Section Work state
 var section_state: Dictionary = {}
+var peer_outcomes: Dictionary = {}
 var game_version_override := ""
 var _cached_game_version := ""
 var _rejected_reason := ""
@@ -297,8 +298,8 @@ func _on_connected_to_server() -> void:
 	var name := str(get_meta("pending_name", "Client"))
 	# Phase 4: Client sends mercenary snapshot on connect
 	var merc_uuid := str(get_meta("pending_merc_uuid", ""))
-	var merc_recipe := get_meta("pending_merc_recipe", {})
-	var merc_look := get_meta("pending_merc_look", {})
+	var merc_recipe: Dictionary = get_meta("pending_merc_recipe", {})
+	var merc_look: Dictionary = get_meta("pending_merc_look", {})
 	var merc_origin := str(get_meta("pending_merc_origin", ""))
 	var merc_wounded := bool(get_meta("pending_merc_wounded", false))
 	_hello.rpc_id(1, name, PROTOCOL_VERSION, get_game_version(),
@@ -636,8 +637,8 @@ func _request_revive(reviver_peer_id: int, target_peer_id: int) -> void:
 	if sender != reviver_peer_id:
 		return  # Spoof rejection
 	# TODO(#phase4): Call SectionWorkRules.revive_validation
-	var reviver_data := players.get(reviver_peer_id, {})
-	var target_data := players.get(target_peer_id, {})
+	var reviver_data: Dictionary = players.get(reviver_peer_id, {})
+	var target_data: Dictionary = players.get(target_peer_id, {})
 	# Basic checks
 	if not bool(reviver_data.get("connected", false)) or not bool(target_data.get("connected", false)):
 		return

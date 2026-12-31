@@ -551,7 +551,7 @@
       "kind": "weapon",
       "slot_role": "main",
       "weapon_id": "smle_no1_mk3",
-      "asset_ref": "res://game/assets/ww1/weapons/smle_no1_mk3/",
+      "asset_ref": "res://game/assets/eras/ww1/weapons/smle_no1_mk3/",
       "firearm": true,
       "capabilities": {
         "assault": 3,
@@ -568,7 +568,7 @@
       "kind": "weapon",
       "slot_role": "main",
       "weapon_id": "gewehr_98",
-      "asset_ref": "res://game/assets/ww1/weapons/gewehr_98/",
+      "asset_ref": "res://game/assets/eras/ww1/weapons/gewehr_98/",
       "firearm": true,
       "capabilities": {
         "assault": 3,
@@ -671,7 +671,7 @@
       "kind": "weapon",
       "slot_role": "utility",
       "weapon_id": "mills_no5",
-      "asset_ref": "res://game/assets/ww1/weapons/mills_no5/",
+      "asset_ref": "res://game/assets/eras/ww1/weapons/mills_no5/",
       "capabilities": {
         "assault": 2,
         "breach": 1

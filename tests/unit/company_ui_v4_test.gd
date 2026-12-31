@@ -141,7 +141,7 @@ func _assert_showroom(root: Node, node_name: String, label: String, expected_fac
 	assert_true(bool(show.call("is_using_ww1_rig")), "%s must use the real rigged WW1 GLB" % label)
 	assert_eq(int(show.call("get_character_lod")), 0, "%s must render LOD0" % label)
 	var path := str(show.call("get_character_asset_path"))
-	assert_true(path.begins_with("res://game/assets/ww1/characters/"), "%s character asset path %s" % [label, path])
+	assert_true(path.begins_with("res://game/assets/eras/ww1/characters/"), "%s character asset path %s" % [label, path])
 	assert_true(path.ends_with("_lod0.glb"), "%s must use LOD0 file %s" % [label, path])
 	if expected_faction != "":
 		assert_eq(str(show.call("get_character_faction")), expected_faction, "%s side/faction" % label)

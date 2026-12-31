@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
-ANIM_DIR = REPO_ROOT / "game" / "assets" / "ww1" / "animations"
+ANIM_DIR = REPO_ROOT / "game" / "assets" / "eras" / "ww1" / "animations"
 TOOLS_DIR = REPO_ROOT / "tools" / "ww1_anim"
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))

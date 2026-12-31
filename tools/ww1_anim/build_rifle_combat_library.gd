@@ -11,7 +11,7 @@ extends SceneTree
 ##
 ## Usage:
 ##   godot --headless --path . --script res://tools/ww1_anim/build_rifle_combat_library.gd -- \
-##       --src <authored json> --out res://game/assets/ww1/animations/ww1_rifle_combat_library.res
+##       --src <authored json> --out res://game/assets/eras/ww1/animations/ww1_rifle_combat_library.res
 
 const TRACK_ROOT := "Armature/Skeleton3D"
 const ATTACH_NODE := "WeaponAttach"

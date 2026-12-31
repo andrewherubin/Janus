@@ -7,7 +7,7 @@ extends "res://tests/framework/test_case.gd"
 ## shielded behind the lip, for all six combat fire positions on both sides.
 ## No GPU: all assertions are heightfield maths over the committed pocket.
 
-const POCKET_DIR := "res://game/assets/ww1/pocket"
+const POCKET_DIR := "res://game/assets/eras/ww1/pocket"
 const META_PATH := POCKET_DIR + "/pocket.meta.json"
 
 const SIDE_BRITISH := "british_commonwealth"

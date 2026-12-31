@@ -441,11 +441,11 @@
    "wet": 0.3744
   },
   "shared_assets": {
-   "hero_albedo": "res://game/assets/ww1/terrain/hero_albedo_rough.png",
-   "hero_normal": "res://game/assets/ww1/terrain/hero_normal_height_ao.png",
-   "sec_albedo": "res://game/assets/ww1/terrain/sec_albedo_rough.png",
-   "noise_lut": "res://game/assets/ww1/terrain/terrain_patch_128m.noise.bin",
-   "sky": "res://game/assets/ww1/terrain/sky_overcast_soil_2k.hdr"
+   "hero_albedo": "res://game/assets/eras/ww1/terrain/hero_albedo_rough.png",
+   "hero_normal": "res://game/assets/eras/ww1/terrain/hero_normal_height_ao.png",
+   "sec_albedo": "res://game/assets/eras/ww1/terrain/sec_albedo_rough.png",
+   "noise_lut": "res://game/assets/eras/ww1/terrain/terrain_patch_128m.noise.bin",
+   "sky": "res://game/assets/eras/ww1/terrain/sky_overcast_soil_2k.hdr"
   }
  },
  "trench": {

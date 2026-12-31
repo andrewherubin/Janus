@@ -39,9 +39,9 @@ for p in (str(SCRIPT_DIR), str(REPO_ROOT / "game" / "src")):
 import pocket_field as pf  # noqa: E402
 from core import ww1_movement as movement  # noqa: E402
 
-POCKET_DIR = REPO_ROOT / "game" / "assets" / "ww1" / "pocket"
-KIT_DIR = REPO_ROOT / "game" / "assets" / "ww1" / "trench_kit"
-TERRAIN_DIR = REPO_ROOT / "game" / "assets" / "ww1" / "terrain"
+POCKET_DIR = REPO_ROOT / "game" / "assets" / "eras" / "ww1" / "pocket"
+KIT_DIR = REPO_ROOT / "game" / "assets" / "eras" / "ww1" / "trench_kit"
+TERRAIN_DIR = REPO_ROOT / "game" / "assets" / "eras" / "ww1" / "terrain"
 STANDARDS_PATH = REPO_ROOT / "docs" / "design" / "ww1_standards.json"
 SHADER_PATH = REPO_ROOT / "game" / "shaders" / "ww1" / "terrain_ww1.gdshader"
 PREFIX = "pocket"

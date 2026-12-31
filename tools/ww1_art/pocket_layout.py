@@ -19,8 +19,8 @@ import pocket_field as pf
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[1]
-KIT_DIR = REPO_ROOT / "game" / "assets" / "ww1" / "trench_kit"
-SECTOR_PATH = REPO_ROOT / "game" / "data" / "ww1" / "sector_ancre_juniper.json"
+KIT_DIR = REPO_ROOT / "game" / "assets" / "eras" / "ww1" / "trench_kit"
+SECTOR_PATH = REPO_ROOT / "game" / "data" / "eras" / "ww1" / "sector_ancre_juniper.json"
 
 SIDE_B = pf.SIDE_BRITISH
 SIDE_G = pf.SIDE_GERMAN

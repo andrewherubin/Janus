@@ -9,8 +9,8 @@ const ACTIONS_FIXTURE := "res://game/tests/parity/ww1_actions_cases.json"
 const MOVEMENT_FIXTURE := "res://game/tests/parity/ww1_movement_cases.json"
 const SECTOR_FIXTURE := "res://game/tests/parity/ww1_sector_cases.json"
 const BALLISTICS_FIXTURE := "res://game/tests/parity/ww1_ballistics_cases.json"
-const SECTOR_DATA := "res://game/data/ww1/sector_ancre_juniper.json"
-const MISSIONS_DATA := "res://game/data/ww1/missions_ww1.json"
+const SECTOR_DATA := "res://game/data/eras/ww1/sector_ancre_juniper.json"
+const MISSIONS_DATA := "res://game/data/eras/ww1/missions_ww1.json"
 const TOL := 1e-4
 
 

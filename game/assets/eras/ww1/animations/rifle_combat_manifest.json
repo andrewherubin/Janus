@@ -117,8 +117,8 @@
   },
   "weapons": {
     "gewehr_98": {
-      "glb": "res://game/assets/ww1/weapons/gewehr_98/gewehr_98_lod0.glb",
-      "glb_lod1": "res://game/assets/ww1/weapons/gewehr_98/gewehr_98_lod1.glb",
+      "glb": "res://game/assets/eras/ww1/weapons/gewehr_98/gewehr_98_lod0.glb",
+      "glb_lod1": "res://game/assets/eras/ww1/weapons/gewehr_98/gewehr_98_lod1.glb",
       "glb_sha256": "c7ffedce56f67f2e3da942bbc4a1734432c65e97083585dfb154d9e714e3b982",
       "part_rest": {
         "Body": {
@@ -409,8 +409,8 @@
       "weapon_id": "gewehr_98"
     },
     "smle_no1_mk3": {
-      "glb": "res://game/assets/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod0.glb",
-      "glb_lod1": "res://game/assets/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod1.glb",
+      "glb": "res://game/assets/eras/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod0.glb",
+      "glb_lod1": "res://game/assets/eras/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod1.glb",
       "glb_sha256": "5282ba69682495436637b55ef935cc69b7c99aa8ba4cd41d853bcb86f0ad161f",
       "part_rest": {
         "Body": {

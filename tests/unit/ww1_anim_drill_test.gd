@@ -8,21 +8,21 @@ func test_anim_drill_files_and_required_assets_exist() -> void:
 		"res://lookdev/anim_drill/anim_drill.tscn",
 		"res://lookdev/anim_drill/anim_drill.gd",
 		"res://lookdev/anim_drill/anim_drill_actor.gd",
-		"res://game/assets/ww1/animations/ww1_animation_library.res",
-		"res://game/assets/ww1/animations/manifest.json",
-		"res://game/assets/ww1/characters/grip_poses.json",
-		"res://game/assets/ww1/characters/british/british_rifleman_lod0.glb",
-		"res://game/assets/ww1/characters/german/german_rifleman_lod0.glb",
-		"res://game/assets/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod0.glb",
-		"res://game/assets/ww1/weapons/gewehr_98/gewehr_98_lod0.glb",
+		"res://game/assets/eras/ww1/animations/ww1_animation_library.res",
+		"res://game/assets/eras/ww1/animations/manifest.json",
+		"res://game/assets/eras/ww1/characters/grip_poses.json",
+		"res://game/assets/eras/ww1/characters/british/british_rifleman_lod0.glb",
+		"res://game/assets/eras/ww1/characters/german/german_rifleman_lod0.glb",
+		"res://game/assets/eras/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod0.glb",
+		"res://game/assets/eras/ww1/weapons/gewehr_98/gewehr_98_lod0.glb",
 	]:
 		assert_true(FileAccess.file_exists(path), "missing anim drill file %s" % path)
-	var lib: AnimationLibrary = load("res://game/assets/ww1/animations/ww1_animation_library.res") as AnimationLibrary
+	var lib: AnimationLibrary = load("res://game/assets/eras/ww1/animations/ww1_animation_library.res") as AnimationLibrary
 	assert_is_not_null(lib)
 	if lib != null:
 		for clip in ["idle_unarmed", "walk_fwd", "jog_fwd", "crouch_idle", "crouch_walk_fwd"]:
 			assert_true(lib.has_animation(StringName(clip)), "animation library missing %s" % clip)
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://game/assets/ww1/characters/grip_poses.json"))
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://game/assets/eras/ww1/characters/grip_poses.json"))
 	assert_true(parsed is Dictionary)
 	if parsed is Dictionary:
 		var doc: Dictionary = parsed as Dictionary

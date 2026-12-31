@@ -6,9 +6,9 @@ from typing import Dict, List, Tuple
 
 SCHEMA = "janus-ww1-audio-manifest-v1"
 ERA = "ww1"
-ASSET_PREFIX = "game/assets/ww1/audio/"
-MANIFEST_REL_PATH = "game/assets/ww1/audio/ww1_audio_manifest.json"
-MANIFEST_RES_PATH = "res://game/assets/ww1/audio/ww1_audio_manifest.json"
+ASSET_PREFIX = "game/assets/eras/ww1/audio/"
+MANIFEST_REL_PATH = "game/assets/eras/ww1/audio/ww1_audio_manifest.json"
+MANIFEST_RES_PATH = "res://game/assets/eras/ww1/audio/ww1_audio_manifest.json"
 REQUIRED_ZONES = ("open", "trench", "dugout", "ruins")
 SAMPLE_RATE_HZ = 48000
 BIT_DEPTH = 16

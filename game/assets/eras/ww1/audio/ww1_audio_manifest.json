@@ -534,12 +534,12 @@
       "layer": "close_core",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/smle/smle_fire_close_01.wav",
-        "game/assets/ww1/audio/weapons/smle/smle_fire_close_02.wav",
-        "game/assets/ww1/audio/weapons/smle/smle_fire_close_03.wav",
-        "game/assets/ww1/audio/weapons/smle/smle_fire_close_04.wav",
-        "game/assets/ww1/audio/weapons/smle/smle_fire_close_05.wav",
-        "game/assets/ww1/audio/weapons/smle/smle_fire_close_06.wav"
+        "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_01.wav",
+        "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_02.wav",
+        "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_03.wav",
+        "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_04.wav",
+        "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_05.wav",
+        "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_06.wav"
       ],
       "bus_volume_db": -1.0,
       "lufs_target": -14.0,
@@ -565,9 +565,9 @@
       "layer": "mid_core",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/smle/smle_fire_mid_01.wav",
-        "game/assets/ww1/audio/weapons/smle/smle_fire_mid_02.wav",
-        "game/assets/ww1/audio/weapons/smle/smle_fire_mid_03.wav"
+        "game/assets/eras/ww1/audio/weapons/smle/smle_fire_mid_01.wav",
+        "game/assets/eras/ww1/audio/weapons/smle/smle_fire_mid_02.wav",
+        "game/assets/eras/ww1/audio/weapons/smle/smle_fire_mid_03.wav"
       ],
       "bus_volume_db": -2.0,
       "lufs_target": -14.0,
@@ -593,9 +593,9 @@
       "layer": "far_boom",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/smle/smle_fire_far_01.wav",
-        "game/assets/ww1/audio/weapons/smle/smle_fire_far_02.wav",
-        "game/assets/ww1/audio/weapons/smle/smle_fire_far_03.wav"
+        "game/assets/eras/ww1/audio/weapons/smle/smle_fire_far_01.wav",
+        "game/assets/eras/ww1/audio/weapons/smle/smle_fire_far_02.wav",
+        "game/assets/eras/ww1/audio/weapons/smle/smle_fire_far_03.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -20.0,
@@ -621,8 +621,8 @@
       "layer": "tail",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/smle/smle_fire_tail_01.wav",
-        "game/assets/ww1/audio/weapons/smle/smle_fire_tail_02.wav"
+        "game/assets/eras/ww1/audio/weapons/smle/smle_fire_tail_01.wav",
+        "game/assets/eras/ww1/audio/weapons/smle/smle_fire_tail_02.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -20.0,
@@ -648,10 +648,10 @@
       "layer": "mechanical",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_00.wav",
-        "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_01.wav",
-        "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_02.wav",
-        "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_03.wav"
+        "game/assets/eras/ww1/audio/weapons/smle/smle_bolt_cycle_00.wav",
+        "game/assets/eras/ww1/audio/weapons/smle/smle_bolt_cycle_01.wav",
+        "game/assets/eras/ww1/audio/weapons/smle/smle_bolt_cycle_02.wav",
+        "game/assets/eras/ww1/audio/weapons/smle/smle_bolt_cycle_03.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -20.0,
@@ -677,9 +677,9 @@
       "layer": "clip",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/smle/smle_clip_insert_00.wav",
-        "game/assets/ww1/audio/weapons/smle/smle_clip_insert_01.wav",
-        "game/assets/ww1/audio/weapons/smle/smle_clip_insert_02.wav"
+        "game/assets/eras/ww1/audio/weapons/smle/smle_clip_insert_00.wav",
+        "game/assets/eras/ww1/audio/weapons/smle/smle_clip_insert_01.wav",
+        "game/assets/eras/ww1/audio/weapons/smle/smle_clip_insert_02.wav"
       ],
       "bus_volume_db": -3.5,
       "lufs_target": -20.0,
@@ -705,8 +705,8 @@
       "layer": "dry_fire",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/smle/smle_dry_fire_01.wav",
-        "game/assets/ww1/audio/weapons/smle/smle_dry_fire_02.wav"
+        "game/assets/eras/ww1/audio/weapons/smle/smle_dry_fire_01.wav",
+        "game/assets/eras/ww1/audio/weapons/smle/smle_dry_fire_02.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -20.0,
@@ -732,12 +732,12 @@
       "layer": "close_core",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_01.wav",
-        "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_02.wav",
-        "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_03.wav",
-        "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_04.wav",
-        "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_05.wav",
-        "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_06.wav"
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_01.wav",
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_02.wav",
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_03.wav",
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_04.wav",
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_05.wav",
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_06.wav"
       ],
       "bus_volume_db": -1.0,
       "lufs_target": -14.0,
@@ -763,9 +763,9 @@
       "layer": "mid_core",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/gew98/gew98_fire_mid_01.wav",
-        "game/assets/ww1/audio/weapons/gew98/gew98_fire_mid_02.wav",
-        "game/assets/ww1/audio/weapons/gew98/gew98_fire_mid_03.wav"
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_mid_01.wav",
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_mid_02.wav",
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_mid_03.wav"
       ],
       "bus_volume_db": -2.0,
       "lufs_target": -14.0,
@@ -791,9 +791,9 @@
       "layer": "far_boom",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/gew98/gew98_fire_far_01.wav",
-        "game/assets/ww1/audio/weapons/gew98/gew98_fire_far_02.wav",
-        "game/assets/ww1/audio/weapons/gew98/gew98_fire_far_03.wav"
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_far_01.wav",
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_far_02.wav",
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_far_03.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -20.0,
@@ -819,8 +819,8 @@
       "layer": "tail",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/gew98/gew98_fire_tail_01.wav",
-        "game/assets/ww1/audio/weapons/gew98/gew98_fire_tail_02.wav"
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_tail_01.wav",
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_tail_02.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -20.0,
@@ -846,10 +846,10 @@
       "layer": "mechanical",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_00.wav",
-        "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_01.wav",
-        "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_02.wav",
-        "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_03.wav"
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_bolt_cycle_00.wav",
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_bolt_cycle_01.wav",
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_bolt_cycle_02.wav",
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_bolt_cycle_03.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -20.0,
@@ -875,9 +875,9 @@
       "layer": "clip",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/gew98/gew98_clip_insert_00.wav",
-        "game/assets/ww1/audio/weapons/gew98/gew98_clip_insert_01.wav",
-        "game/assets/ww1/audio/weapons/gew98/gew98_clip_insert_02.wav"
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_clip_insert_00.wav",
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_clip_insert_01.wav",
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_clip_insert_02.wav"
       ],
       "bus_volume_db": -3.5,
       "lufs_target": -20.0,
@@ -903,8 +903,8 @@
       "layer": "dry_fire",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/gew98/gew98_dry_fire_01.wav",
-        "game/assets/ww1/audio/weapons/gew98/gew98_dry_fire_02.wav"
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_dry_fire_01.wav",
+        "game/assets/eras/ww1/audio/weapons/gew98/gew98_dry_fire_02.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -20.0,
@@ -930,12 +930,12 @@
       "layer": "close_core",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_01.wav",
-        "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_02.wav",
-        "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_03.wav",
-        "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_04.wav",
-        "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_05.wav",
-        "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_06.wav"
+        "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_01.wav",
+        "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_02.wav",
+        "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_03.wav",
+        "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_04.wav",
+        "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_05.wav",
+        "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_06.wav"
       ],
       "bus_volume_db": -2.0,
       "lufs_target": -14.0,
@@ -961,8 +961,8 @@
       "layer": "far_boom",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/pistol/pistol_fire_far_01.wav",
-        "game/assets/ww1/audio/weapons/pistol/pistol_fire_far_02.wav"
+        "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_far_01.wav",
+        "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_far_02.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -20.0,
@@ -988,9 +988,9 @@
       "layer": "mechanical",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/pistol/pistol_cock_01.wav",
-        "game/assets/ww1/audio/weapons/pistol/pistol_cock_02.wav",
-        "game/assets/ww1/audio/weapons/pistol/pistol_cock_03.wav"
+        "game/assets/eras/ww1/audio/weapons/pistol/pistol_cock_01.wav",
+        "game/assets/eras/ww1/audio/weapons/pistol/pistol_cock_02.wav",
+        "game/assets/eras/ww1/audio/weapons/pistol/pistol_cock_03.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -20.0,
@@ -1016,9 +1016,9 @@
       "layer": "reload",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/pistol/pistol_reload_00.wav",
-        "game/assets/ww1/audio/weapons/pistol/pistol_reload_01.wav",
-        "game/assets/ww1/audio/weapons/pistol/pistol_reload_02.wav"
+        "game/assets/eras/ww1/audio/weapons/pistol/pistol_reload_00.wav",
+        "game/assets/eras/ww1/audio/weapons/pistol/pistol_reload_01.wav",
+        "game/assets/eras/ww1/audio/weapons/pistol/pistol_reload_02.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -20.0,
@@ -1044,8 +1044,8 @@
       "layer": "dry_fire",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/pistol/pistol_dry_fire_01.wav",
-        "game/assets/ww1/audio/weapons/pistol/pistol_dry_fire_02.wav"
+        "game/assets/eras/ww1/audio/weapons/pistol/pistol_dry_fire_01.wav",
+        "game/assets/eras/ww1/audio/weapons/pistol/pistol_dry_fire_02.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -20.0,
@@ -1071,12 +1071,12 @@
       "layer": "close_core",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/mg/mg_burst_close_01.wav",
-        "game/assets/ww1/audio/weapons/mg/mg_burst_close_02.wav",
-        "game/assets/ww1/audio/weapons/mg/mg_burst_close_03.wav",
-        "game/assets/ww1/audio/weapons/mg/mg_burst_close_04.wav",
-        "game/assets/ww1/audio/weapons/mg/mg_burst_close_05.wav",
-        "game/assets/ww1/audio/weapons/mg/mg_burst_close_06.wav"
+        "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_01.wav",
+        "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_02.wav",
+        "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_03.wav",
+        "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_04.wav",
+        "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_05.wav",
+        "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_06.wav"
       ],
       "bus_volume_db": -2.0,
       "lufs_target": -14.0,
@@ -1102,11 +1102,11 @@
       "layer": "shot_cyclic",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/mg/mg_shot_close_01.wav",
-        "game/assets/ww1/audio/weapons/mg/mg_shot_close_02.wav",
-        "game/assets/ww1/audio/weapons/mg/mg_shot_close_03.wav",
-        "game/assets/ww1/audio/weapons/mg/mg_shot_close_04.wav",
-        "game/assets/ww1/audio/weapons/mg/mg_shot_close_05.wav"
+        "game/assets/eras/ww1/audio/weapons/mg/mg_shot_close_01.wav",
+        "game/assets/eras/ww1/audio/weapons/mg/mg_shot_close_02.wav",
+        "game/assets/eras/ww1/audio/weapons/mg/mg_shot_close_03.wav",
+        "game/assets/eras/ww1/audio/weapons/mg/mg_shot_close_04.wav",
+        "game/assets/eras/ww1/audio/weapons/mg/mg_shot_close_05.wav"
       ],
       "bus_volume_db": -2.5,
       "lufs_target": -14.0,
@@ -1132,9 +1132,9 @@
       "layer": "far_boom",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/mg/mg_far_01.wav",
-        "game/assets/ww1/audio/weapons/mg/mg_far_02.wav",
-        "game/assets/ww1/audio/weapons/mg/mg_far_03.wav"
+        "game/assets/eras/ww1/audio/weapons/mg/mg_far_01.wav",
+        "game/assets/eras/ww1/audio/weapons/mg/mg_far_02.wav",
+        "game/assets/eras/ww1/audio/weapons/mg/mg_far_03.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -20.0,
@@ -1160,8 +1160,8 @@
       "layer": "tail",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/mg/mg_tail_01.wav",
-        "game/assets/ww1/audio/weapons/mg/mg_tail_02.wav"
+        "game/assets/eras/ww1/audio/weapons/mg/mg_tail_01.wav",
+        "game/assets/eras/ww1/audio/weapons/mg/mg_tail_02.wav"
       ],
       "bus_volume_db": -4.0,
       "lufs_target": -20.0,
@@ -1187,9 +1187,9 @@
       "layer": "reload",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/mg/mg_feed_00.wav",
-        "game/assets/ww1/audio/weapons/mg/mg_feed_01.wav",
-        "game/assets/ww1/audio/weapons/mg/mg_feed_02.wav"
+        "game/assets/eras/ww1/audio/weapons/mg/mg_feed_00.wav",
+        "game/assets/eras/ww1/audio/weapons/mg/mg_feed_01.wav",
+        "game/assets/eras/ww1/audio/weapons/mg/mg_feed_02.wav"
       ],
       "bus_volume_db": -3.5,
       "lufs_target": -20.0,
@@ -1215,9 +1215,9 @@
       "layer": "mechanical",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/weapons/mg/mg_bolt_01.wav",
-        "game/assets/ww1/audio/weapons/mg/mg_bolt_02.wav",
-        "game/assets/ww1/audio/weapons/mg/mg_bolt_03.wav"
+        "game/assets/eras/ww1/audio/weapons/mg/mg_bolt_01.wav",
+        "game/assets/eras/ww1/audio/weapons/mg/mg_bolt_02.wav",
+        "game/assets/eras/ww1/audio/weapons/mg/mg_bolt_03.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -20.0,
@@ -1243,12 +1243,12 @@
       "layer": "near_core",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/explosions/grenade_near_01.wav",
-        "game/assets/ww1/audio/explosions/grenade_near_02.wav",
-        "game/assets/ww1/audio/explosions/grenade_near_03.wav",
-        "game/assets/ww1/audio/explosions/grenade_near_04.wav",
-        "game/assets/ww1/audio/explosions/grenade_near_05.wav",
-        "game/assets/ww1/audio/explosions/grenade_near_06.wav"
+        "game/assets/eras/ww1/audio/explosions/grenade_near_01.wav",
+        "game/assets/eras/ww1/audio/explosions/grenade_near_02.wav",
+        "game/assets/eras/ww1/audio/explosions/grenade_near_03.wav",
+        "game/assets/eras/ww1/audio/explosions/grenade_near_04.wav",
+        "game/assets/eras/ww1/audio/explosions/grenade_near_05.wav",
+        "game/assets/eras/ww1/audio/explosions/grenade_near_06.wav"
       ],
       "bus_volume_db": -1.5,
       "lufs_target": -12.0,
@@ -1274,10 +1274,10 @@
       "layer": "far_boom",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/explosions/grenade_far_01.wav",
-        "game/assets/ww1/audio/explosions/grenade_far_02.wav",
-        "game/assets/ww1/audio/explosions/grenade_far_03.wav",
-        "game/assets/ww1/audio/explosions/grenade_far_04.wav"
+        "game/assets/eras/ww1/audio/explosions/grenade_far_01.wav",
+        "game/assets/eras/ww1/audio/explosions/grenade_far_02.wav",
+        "game/assets/eras/ww1/audio/explosions/grenade_far_03.wav",
+        "game/assets/eras/ww1/audio/explosions/grenade_far_04.wav"
       ],
       "bus_volume_db": -3.5,
       "lufs_target": -18.0,
@@ -1303,9 +1303,9 @@
       "layer": "tail",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/explosions/explosion_tail_01.wav",
-        "game/assets/ww1/audio/explosions/explosion_tail_02.wav",
-        "game/assets/ww1/audio/explosions/explosion_tail_03.wav"
+        "game/assets/eras/ww1/audio/explosions/explosion_tail_01.wav",
+        "game/assets/eras/ww1/audio/explosions/explosion_tail_02.wav",
+        "game/assets/eras/ww1/audio/explosions/explosion_tail_03.wav"
       ],
       "bus_volume_db": -1.5,
       "lufs_target": -20.0,
@@ -1331,10 +1331,10 @@
       "layer": "debris",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/explosions/debris_fall_01.wav",
-        "game/assets/ww1/audio/explosions/debris_fall_02.wav",
-        "game/assets/ww1/audio/explosions/debris_fall_03.wav",
-        "game/assets/ww1/audio/explosions/debris_fall_04.wav"
+        "game/assets/eras/ww1/audio/explosions/debris_fall_01.wav",
+        "game/assets/eras/ww1/audio/explosions/debris_fall_02.wav",
+        "game/assets/eras/ww1/audio/explosions/debris_fall_03.wav",
+        "game/assets/eras/ww1/audio/explosions/debris_fall_04.wav"
       ],
       "bus_volume_db": -3.5,
       "lufs_target": -22.0,
@@ -1360,10 +1360,10 @@
       "layer": "near_core",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/artillery/artillery_gun_near_01.wav",
-        "game/assets/ww1/audio/artillery/artillery_gun_near_02.wav",
-        "game/assets/ww1/audio/artillery/artillery_gun_near_03.wav",
-        "game/assets/ww1/audio/artillery/artillery_gun_near_04.wav"
+        "game/assets/eras/ww1/audio/artillery/artillery_gun_near_01.wav",
+        "game/assets/eras/ww1/audio/artillery/artillery_gun_near_02.wav",
+        "game/assets/eras/ww1/audio/artillery/artillery_gun_near_03.wav",
+        "game/assets/eras/ww1/audio/artillery/artillery_gun_near_04.wav"
       ],
       "bus_volume_db": -5.0,
       "lufs_target": -12.0,
@@ -1389,10 +1389,10 @@
       "layer": "far_boom",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/artillery/artillery_distant_boom_01.wav",
-        "game/assets/ww1/audio/artillery/artillery_distant_boom_02.wav",
-        "game/assets/ww1/audio/artillery/artillery_distant_boom_03.wav",
-        "game/assets/ww1/audio/artillery/artillery_distant_boom_04.wav"
+        "game/assets/eras/ww1/audio/artillery/artillery_distant_boom_01.wav",
+        "game/assets/eras/ww1/audio/artillery/artillery_distant_boom_02.wav",
+        "game/assets/eras/ww1/audio/artillery/artillery_distant_boom_03.wav",
+        "game/assets/eras/ww1/audio/artillery/artillery_distant_boom_04.wav"
       ],
       "bus_volume_db": -4.0,
       "lufs_target": -18.0,
@@ -1418,11 +1418,11 @@
       "layer": "surface_walk",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/footsteps/mud_wet_01.wav",
-        "game/assets/ww1/audio/footsteps/mud_wet_02.wav",
-        "game/assets/ww1/audio/footsteps/mud_wet_03.wav",
-        "game/assets/ww1/audio/footsteps/mud_wet_04.wav",
-        "game/assets/ww1/audio/footsteps/mud_wet_05.wav"
+        "game/assets/eras/ww1/audio/footsteps/mud_wet_01.wav",
+        "game/assets/eras/ww1/audio/footsteps/mud_wet_02.wav",
+        "game/assets/eras/ww1/audio/footsteps/mud_wet_03.wav",
+        "game/assets/eras/ww1/audio/footsteps/mud_wet_04.wav",
+        "game/assets/eras/ww1/audio/footsteps/mud_wet_05.wav"
       ],
       "bus_volume_db": -2.0,
       "lufs_target": -24.0,
@@ -1448,11 +1448,11 @@
       "layer": "surface_walk",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/footsteps/duckboard_01.wav",
-        "game/assets/ww1/audio/footsteps/duckboard_02.wav",
-        "game/assets/ww1/audio/footsteps/duckboard_03.wav",
-        "game/assets/ww1/audio/footsteps/duckboard_04.wav",
-        "game/assets/ww1/audio/footsteps/duckboard_05.wav"
+        "game/assets/eras/ww1/audio/footsteps/duckboard_01.wav",
+        "game/assets/eras/ww1/audio/footsteps/duckboard_02.wav",
+        "game/assets/eras/ww1/audio/footsteps/duckboard_03.wav",
+        "game/assets/eras/ww1/audio/footsteps/duckboard_04.wav",
+        "game/assets/eras/ww1/audio/footsteps/duckboard_05.wav"
       ],
       "bus_volume_db": -2.0,
       "lufs_target": -24.0,
@@ -1478,11 +1478,11 @@
       "layer": "surface_walk",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/footsteps/gravel_01.wav",
-        "game/assets/ww1/audio/footsteps/gravel_02.wav",
-        "game/assets/ww1/audio/footsteps/gravel_03.wav",
-        "game/assets/ww1/audio/footsteps/gravel_04.wav",
-        "game/assets/ww1/audio/footsteps/gravel_05.wav"
+        "game/assets/eras/ww1/audio/footsteps/gravel_01.wav",
+        "game/assets/eras/ww1/audio/footsteps/gravel_02.wav",
+        "game/assets/eras/ww1/audio/footsteps/gravel_03.wav",
+        "game/assets/eras/ww1/audio/footsteps/gravel_04.wav",
+        "game/assets/eras/ww1/audio/footsteps/gravel_05.wav"
       ],
       "bus_volume_db": -2.0,
       "lufs_target": -24.0,
@@ -1508,11 +1508,11 @@
       "layer": "surface_walk",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/footsteps/rubble_01.wav",
-        "game/assets/ww1/audio/footsteps/rubble_02.wav",
-        "game/assets/ww1/audio/footsteps/rubble_03.wav",
-        "game/assets/ww1/audio/footsteps/rubble_04.wav",
-        "game/assets/ww1/audio/footsteps/rubble_05.wav"
+        "game/assets/eras/ww1/audio/footsteps/rubble_01.wav",
+        "game/assets/eras/ww1/audio/footsteps/rubble_02.wav",
+        "game/assets/eras/ww1/audio/footsteps/rubble_03.wav",
+        "game/assets/eras/ww1/audio/footsteps/rubble_04.wav",
+        "game/assets/eras/ww1/audio/footsteps/rubble_05.wav"
       ],
       "bus_volume_db": -2.0,
       "lufs_target": -24.0,
@@ -1538,11 +1538,11 @@
       "layer": "surface_walk",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/footsteps/water_01.wav",
-        "game/assets/ww1/audio/footsteps/water_02.wav",
-        "game/assets/ww1/audio/footsteps/water_03.wav",
-        "game/assets/ww1/audio/footsteps/water_04.wav",
-        "game/assets/ww1/audio/footsteps/water_05.wav"
+        "game/assets/eras/ww1/audio/footsteps/water_01.wav",
+        "game/assets/eras/ww1/audio/footsteps/water_02.wav",
+        "game/assets/eras/ww1/audio/footsteps/water_03.wav",
+        "game/assets/eras/ww1/audio/footsteps/water_04.wav",
+        "game/assets/eras/ww1/audio/footsteps/water_05.wav"
       ],
       "bus_volume_db": -2.0,
       "lufs_target": -24.0,
@@ -1568,9 +1568,9 @@
       "layer": "gear",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/gear/gear_rattle_sprint_01.wav",
-        "game/assets/ww1/audio/gear/gear_rattle_sprint_02.wav",
-        "game/assets/ww1/audio/gear/gear_rattle_sprint_03.wav"
+        "game/assets/eras/ww1/audio/gear/gear_rattle_sprint_01.wav",
+        "game/assets/eras/ww1/audio/gear/gear_rattle_sprint_02.wav",
+        "game/assets/eras/ww1/audio/gear/gear_rattle_sprint_03.wav"
       ],
       "bus_volume_db": -4.0,
       "lufs_target": -20.0,
@@ -1596,9 +1596,9 @@
       "layer": "gear",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/gear/leather_creak_01.wav",
-        "game/assets/ww1/audio/gear/leather_creak_02.wav",
-        "game/assets/ww1/audio/gear/leather_creak_03.wav"
+        "game/assets/eras/ww1/audio/gear/leather_creak_01.wav",
+        "game/assets/eras/ww1/audio/gear/leather_creak_02.wav",
+        "game/assets/eras/ww1/audio/gear/leather_creak_03.wav"
       ],
       "bus_volume_db": -4.0,
       "lufs_target": -20.0,
@@ -1624,10 +1624,10 @@
       "layer": "whiz_crack",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/impacts/whiz_crack_01.wav",
-        "game/assets/ww1/audio/impacts/whiz_crack_02.wav",
-        "game/assets/ww1/audio/impacts/whiz_crack_03.wav",
-        "game/assets/ww1/audio/impacts/whiz_crack_04.wav"
+        "game/assets/eras/ww1/audio/impacts/whiz_crack_01.wav",
+        "game/assets/eras/ww1/audio/impacts/whiz_crack_02.wav",
+        "game/assets/eras/ww1/audio/impacts/whiz_crack_03.wav",
+        "game/assets/eras/ww1/audio/impacts/whiz_crack_04.wav"
       ],
       "bus_volume_db": -2.5,
       "lufs_target": -18.0,
@@ -1653,10 +1653,10 @@
       "layer": "ricochet",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/impacts/ricochet_01.wav",
-        "game/assets/ww1/audio/impacts/ricochet_02.wav",
-        "game/assets/ww1/audio/impacts/ricochet_03.wav",
-        "game/assets/ww1/audio/impacts/ricochet_04.wav"
+        "game/assets/eras/ww1/audio/impacts/ricochet_01.wav",
+        "game/assets/eras/ww1/audio/impacts/ricochet_02.wav",
+        "game/assets/eras/ww1/audio/impacts/ricochet_03.wav",
+        "game/assets/eras/ww1/audio/impacts/ricochet_04.wav"
       ],
       "bus_volume_db": -3.5,
       "lufs_target": -22.0,
@@ -1682,10 +1682,10 @@
       "layer": "material_impact",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/impacts/impact_mud_01.wav",
-        "game/assets/ww1/audio/impacts/impact_mud_02.wav",
-        "game/assets/ww1/audio/impacts/impact_mud_03.wav",
-        "game/assets/ww1/audio/impacts/impact_mud_04.wav"
+        "game/assets/eras/ww1/audio/impacts/impact_mud_01.wav",
+        "game/assets/eras/ww1/audio/impacts/impact_mud_02.wav",
+        "game/assets/eras/ww1/audio/impacts/impact_mud_03.wav",
+        "game/assets/eras/ww1/audio/impacts/impact_mud_04.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -22.0,
@@ -1711,7 +1711,7 @@
       "layer": "material_impact",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/impacts/impact_wood_01.wav"
+        "game/assets/eras/ww1/audio/impacts/impact_wood_01.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -22.0,
@@ -1737,9 +1737,9 @@
       "layer": "material_impact",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/impacts/impact_metal_01.wav",
-        "game/assets/ww1/audio/impacts/impact_metal_02.wav",
-        "game/assets/ww1/audio/impacts/impact_metal_03.wav"
+        "game/assets/eras/ww1/audio/impacts/impact_metal_01.wav",
+        "game/assets/eras/ww1/audio/impacts/impact_metal_02.wav",
+        "game/assets/eras/ww1/audio/impacts/impact_metal_03.wav"
       ],
       "bus_volume_db": -4.0,
       "lufs_target": -22.0,
@@ -1765,10 +1765,10 @@
       "layer": "material_impact",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/impacts/impact_water_00.wav",
-        "game/assets/ww1/audio/impacts/impact_water_01.wav",
-        "game/assets/ww1/audio/impacts/impact_water_02.wav",
-        "game/assets/ww1/audio/impacts/impact_water_03.wav"
+        "game/assets/eras/ww1/audio/impacts/impact_water_00.wav",
+        "game/assets/eras/ww1/audio/impacts/impact_water_01.wav",
+        "game/assets/eras/ww1/audio/impacts/impact_water_02.wav",
+        "game/assets/eras/ww1/audio/impacts/impact_water_03.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -22.0,
@@ -1794,10 +1794,10 @@
       "layer": "swish",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/melee/bayonet_swish_01.wav",
-        "game/assets/ww1/audio/melee/bayonet_swish_02.wav",
-        "game/assets/ww1/audio/melee/bayonet_swish_03.wav",
-        "game/assets/ww1/audio/melee/bayonet_swish_04.wav"
+        "game/assets/eras/ww1/audio/melee/bayonet_swish_01.wav",
+        "game/assets/eras/ww1/audio/melee/bayonet_swish_02.wav",
+        "game/assets/eras/ww1/audio/melee/bayonet_swish_03.wav",
+        "game/assets/eras/ww1/audio/melee/bayonet_swish_04.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -20.0,
@@ -1823,10 +1823,10 @@
       "layer": "stab",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/melee/bayonet_stab_01.wav",
-        "game/assets/ww1/audio/melee/bayonet_stab_02.wav",
-        "game/assets/ww1/audio/melee/bayonet_stab_03.wav",
-        "game/assets/ww1/audio/melee/bayonet_stab_04.wav"
+        "game/assets/eras/ww1/audio/melee/bayonet_stab_01.wav",
+        "game/assets/eras/ww1/audio/melee/bayonet_stab_02.wav",
+        "game/assets/eras/ww1/audio/melee/bayonet_stab_03.wav",
+        "game/assets/eras/ww1/audio/melee/bayonet_stab_04.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -22.0,
@@ -1852,8 +1852,8 @@
       "layer": "scabbard",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/melee/scabbard_rattle_01.wav",
-        "game/assets/ww1/audio/melee/scabbard_rattle_02.wav"
+        "game/assets/eras/ww1/audio/melee/scabbard_rattle_01.wav",
+        "game/assets/eras/ww1/audio/melee/scabbard_rattle_02.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -20.0,
@@ -1879,7 +1879,7 @@
       "layer": "bed",
       "kind": "bed",
       "variants": [
-        "game/assets/ww1/audio/ambience/wind_open_field.ogg"
+        "game/assets/eras/ww1/audio/ambience/wind_open_field.ogg"
       ],
       "bus_volume_db": -6.0,
       "lufs_target": -26.0,
@@ -1902,7 +1902,7 @@
       "layer": "bed",
       "kind": "bed",
       "variants": [
-        "game/assets/ww1/audio/ambience/wind_trench.ogg"
+        "game/assets/eras/ww1/audio/ambience/wind_trench.ogg"
       ],
       "bus_volume_db": -6.0,
       "lufs_target": -26.0,
@@ -1925,7 +1925,7 @@
       "layer": "bed",
       "kind": "bed",
       "variants": [
-        "game/assets/ww1/audio/ambience/rain.ogg"
+        "game/assets/eras/ww1/audio/ambience/rain.ogg"
       ],
       "bus_volume_db": -6.0,
       "lufs_target": -26.0,
@@ -1948,7 +1948,7 @@
       "layer": "bed",
       "kind": "bed",
       "variants": [
-        "game/assets/ww1/audio/ambience/distant_rumble.ogg"
+        "game/assets/eras/ww1/audio/ambience/distant_rumble.ogg"
       ],
       "bus_volume_db": -6.0,
       "lufs_target": -26.0,
@@ -1971,7 +1971,7 @@
       "layer": "bed",
       "kind": "bed",
       "variants": [
-        "game/assets/ww1/audio/ambience/drip.ogg"
+        "game/assets/eras/ww1/audio/ambience/drip.ogg"
       ],
       "bus_volume_db": -6.0,
       "lufs_target": -26.0,
@@ -1994,7 +1994,7 @@
       "layer": "bed",
       "kind": "bed",
       "variants": [
-        "game/assets/ww1/audio/ambience/rats_flies.ogg"
+        "game/assets/eras/ww1/audio/ambience/rats_flies.ogg"
       ],
       "bus_volume_db": -6.0,
       "lufs_target": -26.0,
@@ -2017,7 +2017,7 @@
       "layer": "bed",
       "kind": "bed",
       "variants": [
-        "game/assets/ww1/audio/ambience/fire_crackle.ogg"
+        "game/assets/eras/ww1/audio/ambience/fire_crackle.ogg"
       ],
       "bus_volume_db": -6.0,
       "lufs_target": -26.0,
@@ -2040,7 +2040,7 @@
       "layer": "bed",
       "kind": "bed",
       "variants": [
-        "game/assets/ww1/audio/ambience/distant_battle.ogg"
+        "game/assets/eras/ww1/audio/ambience/distant_battle.ogg"
       ],
       "bus_volume_db": -6.0,
       "lufs_target": -26.0,
@@ -2063,10 +2063,10 @@
       "layer": "detail",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/detail/drip_00.wav",
-        "game/assets/ww1/audio/detail/drip_01.wav",
-        "game/assets/ww1/audio/detail/drip_03.wav",
-        "game/assets/ww1/audio/detail/drip_04.wav"
+        "game/assets/eras/ww1/audio/detail/drip_00.wav",
+        "game/assets/eras/ww1/audio/detail/drip_01.wav",
+        "game/assets/eras/ww1/audio/detail/drip_03.wav",
+        "game/assets/eras/ww1/audio/detail/drip_04.wav"
       ],
       "bus_volume_db": -4.0,
       "lufs_target": -24.0,
@@ -2092,10 +2092,10 @@
       "layer": "detail",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/detail/wood_creak_01.wav",
-        "game/assets/ww1/audio/detail/wood_creak_02.wav",
-        "game/assets/ww1/audio/detail/wood_creak_03.wav",
-        "game/assets/ww1/audio/detail/wood_creak_04.wav"
+        "game/assets/eras/ww1/audio/detail/wood_creak_01.wav",
+        "game/assets/eras/ww1/audio/detail/wood_creak_02.wav",
+        "game/assets/eras/ww1/audio/detail/wood_creak_03.wav",
+        "game/assets/eras/ww1/audio/detail/wood_creak_04.wav"
       ],
       "bus_volume_db": -4.0,
       "lufs_target": -24.0,
@@ -2121,9 +2121,9 @@
       "layer": "detail",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/detail/rat_01.wav",
-        "game/assets/ww1/audio/detail/rat_02.wav",
-        "game/assets/ww1/audio/detail/rat_03.wav"
+        "game/assets/eras/ww1/audio/detail/rat_01.wav",
+        "game/assets/eras/ww1/audio/detail/rat_02.wav",
+        "game/assets/eras/ww1/audio/detail/rat_03.wav"
       ],
       "bus_volume_db": -4.0,
       "lufs_target": -24.0,
@@ -2149,9 +2149,9 @@
       "layer": "detail",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/detail/field_telephone_01.wav",
-        "game/assets/ww1/audio/detail/field_telephone_02.wav",
-        "game/assets/ww1/audio/detail/field_telephone_03.wav"
+        "game/assets/eras/ww1/audio/detail/field_telephone_01.wav",
+        "game/assets/eras/ww1/audio/detail/field_telephone_02.wav",
+        "game/assets/eras/ww1/audio/detail/field_telephone_03.wav"
       ],
       "bus_volume_db": -4.0,
       "lufs_target": -24.0,
@@ -2177,10 +2177,10 @@
       "layer": "paper",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/ui/paper_rustle_00.wav",
-        "game/assets/ww1/audio/ui/paper_rustle_01.wav",
-        "game/assets/ww1/audio/ui/paper_rustle_03.wav",
-        "game/assets/ww1/audio/ui/paper_rustle_04.wav"
+        "game/assets/eras/ww1/audio/ui/paper_rustle_00.wav",
+        "game/assets/eras/ww1/audio/ui/paper_rustle_01.wav",
+        "game/assets/eras/ww1/audio/ui/paper_rustle_03.wav",
+        "game/assets/eras/ww1/audio/ui/paper_rustle_04.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -26.0,
@@ -2206,10 +2206,10 @@
       "layer": "wood_click",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/ui/wood_click_01.wav",
-        "game/assets/ww1/audio/ui/wood_click_02.wav",
-        "game/assets/ww1/audio/ui/wood_click_03.wav",
-        "game/assets/ww1/audio/ui/wood_click_04.wav"
+        "game/assets/eras/ww1/audio/ui/wood_click_01.wav",
+        "game/assets/eras/ww1/audio/ui/wood_click_02.wav",
+        "game/assets/eras/ww1/audio/ui/wood_click_03.wav",
+        "game/assets/eras/ww1/audio/ui/wood_click_04.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -26.0,
@@ -2235,9 +2235,9 @@
       "layer": "metal_click",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/ui/metal_click_01.wav",
-        "game/assets/ww1/audio/ui/metal_click_02.wav",
-        "game/assets/ww1/audio/ui/metal_click_03.wav"
+        "game/assets/eras/ww1/audio/ui/metal_click_01.wav",
+        "game/assets/eras/ww1/audio/ui/metal_click_02.wav",
+        "game/assets/eras/ww1/audio/ui/metal_click_03.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -26.0,
@@ -2263,9 +2263,9 @@
       "layer": "leather",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/ui/leather_pouch_01.wav",
-        "game/assets/ww1/audio/ui/leather_pouch_02.wav",
-        "game/assets/ww1/audio/ui/leather_pouch_03.wav"
+        "game/assets/eras/ww1/audio/ui/leather_pouch_01.wav",
+        "game/assets/eras/ww1/audio/ui/leather_pouch_02.wav",
+        "game/assets/eras/ww1/audio/ui/leather_pouch_03.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -26.0,
@@ -2291,10 +2291,10 @@
       "layer": "teleprinter",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/ui/typewriter_key_00.wav",
-        "game/assets/ww1/audio/ui/typewriter_key_01.wav",
-        "game/assets/ww1/audio/ui/typewriter_key_03.wav",
-        "game/assets/ww1/audio/ui/typewriter_key_04.wav"
+        "game/assets/eras/ww1/audio/ui/typewriter_key_00.wav",
+        "game/assets/eras/ww1/audio/ui/typewriter_key_01.wav",
+        "game/assets/eras/ww1/audio/ui/typewriter_key_03.wav",
+        "game/assets/eras/ww1/audio/ui/typewriter_key_04.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -26.0,
@@ -2320,9 +2320,9 @@
       "layer": "telephone",
       "kind": "one_shot",
       "variants": [
-        "game/assets/ww1/audio/ui/field_telephone_01.wav",
-        "game/assets/ww1/audio/ui/field_telephone_02.wav",
-        "game/assets/ww1/audio/ui/field_telephone_03.wav"
+        "game/assets/eras/ww1/audio/ui/field_telephone_01.wav",
+        "game/assets/eras/ww1/audio/ui/field_telephone_02.wav",
+        "game/assets/eras/ww1/audio/ui/field_telephone_03.wav"
       ],
       "bus_volume_db": -3.0,
       "lufs_target": -26.0,
@@ -2341,8 +2341,8 @@
     }
   ],
   "assets": {
-    "game/assets/ww1/audio/weapons/smle/smle_fire_close_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_fire_close_01.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_01.wav",
       "event_id": "weapon.smle.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -2385,8 +2385,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_fire_close_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_fire_close_02.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_02.wav",
       "event_id": "weapon.smle.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -2429,8 +2429,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_fire_close_03.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_fire_close_03.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_03.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_03.wav",
       "event_id": "weapon.smle.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -2473,8 +2473,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_fire_close_04.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_fire_close_04.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_04.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_04.wav",
       "event_id": "weapon.smle.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -2517,8 +2517,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_fire_close_05.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_fire_close_05.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_05.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_05.wav",
       "event_id": "weapon.smle.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -2561,8 +2561,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_fire_close_06.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_fire_close_06.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_06.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_fire_close_06.wav",
       "event_id": "weapon.smle.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -2605,8 +2605,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_fire_mid_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_fire_mid_01.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_fire_mid_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_fire_mid_01.wav",
       "event_id": "weapon.smle.fire.mid",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -2649,8 +2649,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_fire_mid_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_fire_mid_02.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_fire_mid_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_fire_mid_02.wav",
       "event_id": "weapon.smle.fire.mid",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -2693,8 +2693,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_fire_mid_03.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_fire_mid_03.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_fire_mid_03.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_fire_mid_03.wav",
       "event_id": "weapon.smle.fire.mid",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -2737,8 +2737,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_fire_far_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_fire_far_01.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_fire_far_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_fire_far_01.wav",
       "event_id": "weapon.smle.fire.far",
       "class": "weapon_far",
       "kind": "one_shot",
@@ -2781,8 +2781,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_fire_far_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_fire_far_02.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_fire_far_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_fire_far_02.wav",
       "event_id": "weapon.smle.fire.far",
       "class": "weapon_far",
       "kind": "one_shot",
@@ -2825,8 +2825,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_fire_far_03.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_fire_far_03.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_fire_far_03.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_fire_far_03.wav",
       "event_id": "weapon.smle.fire.far",
       "class": "weapon_far",
       "kind": "one_shot",
@@ -2869,8 +2869,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_fire_tail_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_fire_tail_01.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_fire_tail_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_fire_tail_01.wav",
       "event_id": "weapon.smle.fire.tail",
       "class": "weapon_tail",
       "kind": "one_shot",
@@ -2913,8 +2913,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_fire_tail_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_fire_tail_02.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_fire_tail_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_fire_tail_02.wav",
       "event_id": "weapon.smle.fire.tail",
       "class": "weapon_tail",
       "kind": "one_shot",
@@ -2957,8 +2957,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_00.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_00.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_bolt_cycle_00.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_bolt_cycle_00.wav",
       "event_id": "weapon.smle.bolt.cycle",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -3001,8 +3001,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_01.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_bolt_cycle_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_bolt_cycle_01.wav",
       "event_id": "weapon.smle.bolt.cycle",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -3045,8 +3045,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_02.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_bolt_cycle_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_bolt_cycle_02.wav",
       "event_id": "weapon.smle.bolt.cycle",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -3089,8 +3089,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_03.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_bolt_cycle_03.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_bolt_cycle_03.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_bolt_cycle_03.wav",
       "event_id": "weapon.smle.bolt.cycle",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -3133,8 +3133,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_clip_insert_00.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_clip_insert_00.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_clip_insert_00.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_clip_insert_00.wav",
       "event_id": "weapon.smle.clip.insert",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -3177,8 +3177,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_clip_insert_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_clip_insert_01.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_clip_insert_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_clip_insert_01.wav",
       "event_id": "weapon.smle.clip.insert",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -3221,8 +3221,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_clip_insert_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_clip_insert_02.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_clip_insert_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_clip_insert_02.wav",
       "event_id": "weapon.smle.clip.insert",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -3265,8 +3265,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_dry_fire_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_dry_fire_01.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_dry_fire_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_dry_fire_01.wav",
       "event_id": "weapon.smle.dry_fire",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -3309,8 +3309,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/smle/smle_dry_fire_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/smle/smle_dry_fire_02.wav",
+    "game/assets/eras/ww1/audio/weapons/smle/smle_dry_fire_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/smle/smle_dry_fire_02.wav",
       "event_id": "weapon.smle.dry_fire",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -3353,8 +3353,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_01.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_01.wav",
       "event_id": "weapon.gew98.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -3397,8 +3397,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_02.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_02.wav",
       "event_id": "weapon.gew98.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -3441,8 +3441,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_03.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_03.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_03.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_03.wav",
       "event_id": "weapon.gew98.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -3485,8 +3485,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_04.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_04.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_04.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_04.wav",
       "event_id": "weapon.gew98.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -3529,8 +3529,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_05.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_05.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_05.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_05.wav",
       "event_id": "weapon.gew98.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -3573,8 +3573,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_06.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_fire_close_06.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_06.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_close_06.wav",
       "event_id": "weapon.gew98.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -3617,8 +3617,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_fire_mid_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_fire_mid_01.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_mid_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_mid_01.wav",
       "event_id": "weapon.gew98.fire.mid",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -3661,8 +3661,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_fire_mid_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_fire_mid_02.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_mid_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_mid_02.wav",
       "event_id": "weapon.gew98.fire.mid",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -3705,8 +3705,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_fire_mid_03.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_fire_mid_03.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_mid_03.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_mid_03.wav",
       "event_id": "weapon.gew98.fire.mid",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -3749,8 +3749,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_fire_far_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_fire_far_01.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_far_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_far_01.wav",
       "event_id": "weapon.gew98.fire.far",
       "class": "weapon_far",
       "kind": "one_shot",
@@ -3793,8 +3793,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_fire_far_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_fire_far_02.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_far_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_far_02.wav",
       "event_id": "weapon.gew98.fire.far",
       "class": "weapon_far",
       "kind": "one_shot",
@@ -3837,8 +3837,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_fire_far_03.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_fire_far_03.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_far_03.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_far_03.wav",
       "event_id": "weapon.gew98.fire.far",
       "class": "weapon_far",
       "kind": "one_shot",
@@ -3881,8 +3881,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_fire_tail_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_fire_tail_01.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_tail_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_tail_01.wav",
       "event_id": "weapon.gew98.fire.tail",
       "class": "weapon_tail",
       "kind": "one_shot",
@@ -3925,8 +3925,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_fire_tail_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_fire_tail_02.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_tail_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_fire_tail_02.wav",
       "event_id": "weapon.gew98.fire.tail",
       "class": "weapon_tail",
       "kind": "one_shot",
@@ -3969,8 +3969,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_00.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_00.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_bolt_cycle_00.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_bolt_cycle_00.wav",
       "event_id": "weapon.gew98.bolt.cycle",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -4013,8 +4013,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_01.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_bolt_cycle_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_bolt_cycle_01.wav",
       "event_id": "weapon.gew98.bolt.cycle",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -4057,8 +4057,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_02.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_bolt_cycle_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_bolt_cycle_02.wav",
       "event_id": "weapon.gew98.bolt.cycle",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -4101,8 +4101,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_03.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_bolt_cycle_03.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_bolt_cycle_03.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_bolt_cycle_03.wav",
       "event_id": "weapon.gew98.bolt.cycle",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -4145,8 +4145,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_clip_insert_00.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_clip_insert_00.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_clip_insert_00.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_clip_insert_00.wav",
       "event_id": "weapon.gew98.clip.insert",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -4189,8 +4189,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_clip_insert_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_clip_insert_01.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_clip_insert_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_clip_insert_01.wav",
       "event_id": "weapon.gew98.clip.insert",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -4233,8 +4233,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_clip_insert_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_clip_insert_02.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_clip_insert_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_clip_insert_02.wav",
       "event_id": "weapon.gew98.clip.insert",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -4277,8 +4277,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_dry_fire_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_dry_fire_01.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_dry_fire_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_dry_fire_01.wav",
       "event_id": "weapon.gew98.dry_fire",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -4321,8 +4321,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/gew98/gew98_dry_fire_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/gew98/gew98_dry_fire_02.wav",
+    "game/assets/eras/ww1/audio/weapons/gew98/gew98_dry_fire_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/gew98/gew98_dry_fire_02.wav",
       "event_id": "weapon.gew98.dry_fire",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -4365,8 +4365,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_01.wav",
+    "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_01.wav",
       "event_id": "weapon.pistol.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -4409,8 +4409,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_02.wav",
+    "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_02.wav",
       "event_id": "weapon.pistol.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -4453,8 +4453,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_03.wav": {
-      "path": "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_03.wav",
+    "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_03.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_03.wav",
       "event_id": "weapon.pistol.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -4497,8 +4497,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_04.wav": {
-      "path": "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_04.wav",
+    "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_04.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_04.wav",
       "event_id": "weapon.pistol.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -4541,8 +4541,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_05.wav": {
-      "path": "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_05.wav",
+    "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_05.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_05.wav",
       "event_id": "weapon.pistol.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -4585,8 +4585,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_06.wav": {
-      "path": "game/assets/ww1/audio/weapons/pistol/pistol_fire_close_06.wav",
+    "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_06.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_close_06.wav",
       "event_id": "weapon.pistol.fire.close",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -4629,8 +4629,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/pistol/pistol_fire_far_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/pistol/pistol_fire_far_01.wav",
+    "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_far_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_far_01.wav",
       "event_id": "weapon.pistol.fire.far",
       "class": "weapon_far",
       "kind": "one_shot",
@@ -4673,8 +4673,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/pistol/pistol_fire_far_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/pistol/pistol_fire_far_02.wav",
+    "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_far_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/pistol/pistol_fire_far_02.wav",
       "event_id": "weapon.pistol.fire.far",
       "class": "weapon_far",
       "kind": "one_shot",
@@ -4717,8 +4717,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/pistol/pistol_cock_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/pistol/pistol_cock_01.wav",
+    "game/assets/eras/ww1/audio/weapons/pistol/pistol_cock_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/pistol/pistol_cock_01.wav",
       "event_id": "weapon.pistol.handling.cock",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -4761,8 +4761,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/pistol/pistol_cock_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/pistol/pistol_cock_02.wav",
+    "game/assets/eras/ww1/audio/weapons/pistol/pistol_cock_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/pistol/pistol_cock_02.wav",
       "event_id": "weapon.pistol.handling.cock",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -4805,8 +4805,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/pistol/pistol_cock_03.wav": {
-      "path": "game/assets/ww1/audio/weapons/pistol/pistol_cock_03.wav",
+    "game/assets/eras/ww1/audio/weapons/pistol/pistol_cock_03.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/pistol/pistol_cock_03.wav",
       "event_id": "weapon.pistol.handling.cock",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -4849,8 +4849,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/pistol/pistol_reload_00.wav": {
-      "path": "game/assets/ww1/audio/weapons/pistol/pistol_reload_00.wav",
+    "game/assets/eras/ww1/audio/weapons/pistol/pistol_reload_00.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/pistol/pistol_reload_00.wav",
       "event_id": "weapon.pistol.handling.reload",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -4893,8 +4893,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/pistol/pistol_reload_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/pistol/pistol_reload_01.wav",
+    "game/assets/eras/ww1/audio/weapons/pistol/pistol_reload_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/pistol/pistol_reload_01.wav",
       "event_id": "weapon.pistol.handling.reload",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -4937,8 +4937,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/pistol/pistol_reload_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/pistol/pistol_reload_02.wav",
+    "game/assets/eras/ww1/audio/weapons/pistol/pistol_reload_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/pistol/pistol_reload_02.wav",
       "event_id": "weapon.pistol.handling.reload",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -4981,8 +4981,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/pistol/pistol_dry_fire_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/pistol/pistol_dry_fire_01.wav",
+    "game/assets/eras/ww1/audio/weapons/pistol/pistol_dry_fire_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/pistol/pistol_dry_fire_01.wav",
       "event_id": "weapon.pistol.dry_fire",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -5025,8 +5025,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/pistol/pistol_dry_fire_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/pistol/pistol_dry_fire_02.wav",
+    "game/assets/eras/ww1/audio/weapons/pistol/pistol_dry_fire_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/pistol/pistol_dry_fire_02.wav",
       "event_id": "weapon.pistol.dry_fire",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -5069,8 +5069,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_burst_close_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_burst_close_01.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_01.wav",
       "event_id": "weapon.mg.fire.burst",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -5113,8 +5113,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_burst_close_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_burst_close_02.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_02.wav",
       "event_id": "weapon.mg.fire.burst",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -5157,8 +5157,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_burst_close_03.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_burst_close_03.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_03.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_03.wav",
       "event_id": "weapon.mg.fire.burst",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -5201,8 +5201,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_burst_close_04.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_burst_close_04.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_04.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_04.wav",
       "event_id": "weapon.mg.fire.burst",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -5245,8 +5245,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_burst_close_05.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_burst_close_05.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_05.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_05.wav",
       "event_id": "weapon.mg.fire.burst",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -5289,8 +5289,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_burst_close_06.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_burst_close_06.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_06.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_burst_close_06.wav",
       "event_id": "weapon.mg.fire.burst",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -5333,8 +5333,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_shot_close_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_shot_close_01.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_shot_close_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_shot_close_01.wav",
       "event_id": "weapon.mg.fire.shot",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -5377,8 +5377,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_shot_close_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_shot_close_02.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_shot_close_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_shot_close_02.wav",
       "event_id": "weapon.mg.fire.shot",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -5421,8 +5421,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_shot_close_03.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_shot_close_03.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_shot_close_03.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_shot_close_03.wav",
       "event_id": "weapon.mg.fire.shot",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -5465,8 +5465,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_shot_close_04.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_shot_close_04.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_shot_close_04.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_shot_close_04.wav",
       "event_id": "weapon.mg.fire.shot",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -5509,8 +5509,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_shot_close_05.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_shot_close_05.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_shot_close_05.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_shot_close_05.wav",
       "event_id": "weapon.mg.fire.shot",
       "class": "weapon_close",
       "kind": "one_shot",
@@ -5553,8 +5553,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_far_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_far_01.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_far_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_far_01.wav",
       "event_id": "weapon.mg.fire.far",
       "class": "weapon_far",
       "kind": "one_shot",
@@ -5597,8 +5597,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_far_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_far_02.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_far_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_far_02.wav",
       "event_id": "weapon.mg.fire.far",
       "class": "weapon_far",
       "kind": "one_shot",
@@ -5641,8 +5641,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_far_03.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_far_03.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_far_03.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_far_03.wav",
       "event_id": "weapon.mg.fire.far",
       "class": "weapon_far",
       "kind": "one_shot",
@@ -5685,8 +5685,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_tail_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_tail_01.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_tail_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_tail_01.wav",
       "event_id": "weapon.mg.tail",
       "class": "weapon_tail",
       "kind": "one_shot",
@@ -5729,8 +5729,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_tail_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_tail_02.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_tail_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_tail_02.wav",
       "event_id": "weapon.mg.tail",
       "class": "weapon_tail",
       "kind": "one_shot",
@@ -5773,8 +5773,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_feed_00.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_feed_00.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_feed_00.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_feed_00.wav",
       "event_id": "weapon.mg.handling.feed",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -5817,8 +5817,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_feed_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_feed_01.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_feed_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_feed_01.wav",
       "event_id": "weapon.mg.handling.feed",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -5861,8 +5861,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_feed_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_feed_02.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_feed_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_feed_02.wav",
       "event_id": "weapon.mg.handling.feed",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -5905,8 +5905,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_bolt_01.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_bolt_01.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_bolt_01.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_bolt_01.wav",
       "event_id": "weapon.mg.handling.bolt",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -5949,8 +5949,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_bolt_02.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_bolt_02.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_bolt_02.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_bolt_02.wav",
       "event_id": "weapon.mg.handling.bolt",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -5993,8 +5993,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/weapons/mg/mg_bolt_03.wav": {
-      "path": "game/assets/ww1/audio/weapons/mg/mg_bolt_03.wav",
+    "game/assets/eras/ww1/audio/weapons/mg/mg_bolt_03.wav": {
+      "path": "game/assets/eras/ww1/audio/weapons/mg/mg_bolt_03.wav",
       "event_id": "weapon.mg.handling.bolt",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -6037,8 +6037,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/grenade_near_01.wav": {
-      "path": "game/assets/ww1/audio/explosions/grenade_near_01.wav",
+    "game/assets/eras/ww1/audio/explosions/grenade_near_01.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/grenade_near_01.wav",
       "event_id": "explosion.grenade.near",
       "class": "explosion_near",
       "kind": "one_shot",
@@ -6081,8 +6081,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/grenade_near_02.wav": {
-      "path": "game/assets/ww1/audio/explosions/grenade_near_02.wav",
+    "game/assets/eras/ww1/audio/explosions/grenade_near_02.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/grenade_near_02.wav",
       "event_id": "explosion.grenade.near",
       "class": "explosion_near",
       "kind": "one_shot",
@@ -6125,8 +6125,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/grenade_near_03.wav": {
-      "path": "game/assets/ww1/audio/explosions/grenade_near_03.wav",
+    "game/assets/eras/ww1/audio/explosions/grenade_near_03.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/grenade_near_03.wav",
       "event_id": "explosion.grenade.near",
       "class": "explosion_near",
       "kind": "one_shot",
@@ -6169,8 +6169,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/grenade_near_04.wav": {
-      "path": "game/assets/ww1/audio/explosions/grenade_near_04.wav",
+    "game/assets/eras/ww1/audio/explosions/grenade_near_04.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/grenade_near_04.wav",
       "event_id": "explosion.grenade.near",
       "class": "explosion_near",
       "kind": "one_shot",
@@ -6213,8 +6213,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/grenade_near_05.wav": {
-      "path": "game/assets/ww1/audio/explosions/grenade_near_05.wav",
+    "game/assets/eras/ww1/audio/explosions/grenade_near_05.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/grenade_near_05.wav",
       "event_id": "explosion.grenade.near",
       "class": "explosion_near",
       "kind": "one_shot",
@@ -6257,8 +6257,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/grenade_near_06.wav": {
-      "path": "game/assets/ww1/audio/explosions/grenade_near_06.wav",
+    "game/assets/eras/ww1/audio/explosions/grenade_near_06.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/grenade_near_06.wav",
       "event_id": "explosion.grenade.near",
       "class": "explosion_near",
       "kind": "one_shot",
@@ -6301,8 +6301,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/grenade_far_01.wav": {
-      "path": "game/assets/ww1/audio/explosions/grenade_far_01.wav",
+    "game/assets/eras/ww1/audio/explosions/grenade_far_01.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/grenade_far_01.wav",
       "event_id": "explosion.grenade.far",
       "class": "explosion_far",
       "kind": "one_shot",
@@ -6345,8 +6345,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/grenade_far_02.wav": {
-      "path": "game/assets/ww1/audio/explosions/grenade_far_02.wav",
+    "game/assets/eras/ww1/audio/explosions/grenade_far_02.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/grenade_far_02.wav",
       "event_id": "explosion.grenade.far",
       "class": "explosion_far",
       "kind": "one_shot",
@@ -6389,8 +6389,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/grenade_far_03.wav": {
-      "path": "game/assets/ww1/audio/explosions/grenade_far_03.wav",
+    "game/assets/eras/ww1/audio/explosions/grenade_far_03.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/grenade_far_03.wav",
       "event_id": "explosion.grenade.far",
       "class": "explosion_far",
       "kind": "one_shot",
@@ -6433,8 +6433,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/grenade_far_04.wav": {
-      "path": "game/assets/ww1/audio/explosions/grenade_far_04.wav",
+    "game/assets/eras/ww1/audio/explosions/grenade_far_04.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/grenade_far_04.wav",
       "event_id": "explosion.grenade.far",
       "class": "explosion_far",
       "kind": "one_shot",
@@ -6477,8 +6477,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/explosion_tail_01.wav": {
-      "path": "game/assets/ww1/audio/explosions/explosion_tail_01.wav",
+    "game/assets/eras/ww1/audio/explosions/explosion_tail_01.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/explosion_tail_01.wav",
       "event_id": "explosion.grenade.tail",
       "class": "explosion_tail",
       "kind": "one_shot",
@@ -6521,8 +6521,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/explosion_tail_02.wav": {
-      "path": "game/assets/ww1/audio/explosions/explosion_tail_02.wav",
+    "game/assets/eras/ww1/audio/explosions/explosion_tail_02.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/explosion_tail_02.wav",
       "event_id": "explosion.grenade.tail",
       "class": "explosion_tail",
       "kind": "one_shot",
@@ -6565,8 +6565,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/explosion_tail_03.wav": {
-      "path": "game/assets/ww1/audio/explosions/explosion_tail_03.wav",
+    "game/assets/eras/ww1/audio/explosions/explosion_tail_03.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/explosion_tail_03.wav",
       "event_id": "explosion.grenade.tail",
       "class": "explosion_tail",
       "kind": "one_shot",
@@ -6609,8 +6609,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/debris_fall_01.wav": {
-      "path": "game/assets/ww1/audio/explosions/debris_fall_01.wav",
+    "game/assets/eras/ww1/audio/explosions/debris_fall_01.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/debris_fall_01.wav",
       "event_id": "explosion.debris",
       "class": "impact",
       "kind": "one_shot",
@@ -6653,8 +6653,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/debris_fall_02.wav": {
-      "path": "game/assets/ww1/audio/explosions/debris_fall_02.wav",
+    "game/assets/eras/ww1/audio/explosions/debris_fall_02.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/debris_fall_02.wav",
       "event_id": "explosion.debris",
       "class": "impact",
       "kind": "one_shot",
@@ -6697,8 +6697,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/debris_fall_03.wav": {
-      "path": "game/assets/ww1/audio/explosions/debris_fall_03.wav",
+    "game/assets/eras/ww1/audio/explosions/debris_fall_03.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/debris_fall_03.wav",
       "event_id": "explosion.debris",
       "class": "impact",
       "kind": "one_shot",
@@ -6741,8 +6741,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/explosions/debris_fall_04.wav": {
-      "path": "game/assets/ww1/audio/explosions/debris_fall_04.wav",
+    "game/assets/eras/ww1/audio/explosions/debris_fall_04.wav": {
+      "path": "game/assets/eras/ww1/audio/explosions/debris_fall_04.wav",
       "event_id": "explosion.debris",
       "class": "impact",
       "kind": "one_shot",
@@ -6785,8 +6785,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/artillery/artillery_gun_near_01.wav": {
-      "path": "game/assets/ww1/audio/artillery/artillery_gun_near_01.wav",
+    "game/assets/eras/ww1/audio/artillery/artillery_gun_near_01.wav": {
+      "path": "game/assets/eras/ww1/audio/artillery/artillery_gun_near_01.wav",
       "event_id": "artillery.gun.near",
       "class": "explosion_near",
       "kind": "one_shot",
@@ -6829,8 +6829,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/artillery/artillery_gun_near_02.wav": {
-      "path": "game/assets/ww1/audio/artillery/artillery_gun_near_02.wav",
+    "game/assets/eras/ww1/audio/artillery/artillery_gun_near_02.wav": {
+      "path": "game/assets/eras/ww1/audio/artillery/artillery_gun_near_02.wav",
       "event_id": "artillery.gun.near",
       "class": "explosion_near",
       "kind": "one_shot",
@@ -6873,8 +6873,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/artillery/artillery_gun_near_03.wav": {
-      "path": "game/assets/ww1/audio/artillery/artillery_gun_near_03.wav",
+    "game/assets/eras/ww1/audio/artillery/artillery_gun_near_03.wav": {
+      "path": "game/assets/eras/ww1/audio/artillery/artillery_gun_near_03.wav",
       "event_id": "artillery.gun.near",
       "class": "explosion_near",
       "kind": "one_shot",
@@ -6917,8 +6917,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/artillery/artillery_gun_near_04.wav": {
-      "path": "game/assets/ww1/audio/artillery/artillery_gun_near_04.wav",
+    "game/assets/eras/ww1/audio/artillery/artillery_gun_near_04.wav": {
+      "path": "game/assets/eras/ww1/audio/artillery/artillery_gun_near_04.wav",
       "event_id": "artillery.gun.near",
       "class": "explosion_near",
       "kind": "one_shot",
@@ -6961,8 +6961,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/artillery/artillery_distant_boom_01.wav": {
-      "path": "game/assets/ww1/audio/artillery/artillery_distant_boom_01.wav",
+    "game/assets/eras/ww1/audio/artillery/artillery_distant_boom_01.wav": {
+      "path": "game/assets/eras/ww1/audio/artillery/artillery_distant_boom_01.wav",
       "event_id": "artillery.distant.boom",
       "class": "explosion_far",
       "kind": "one_shot",
@@ -7005,8 +7005,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/artillery/artillery_distant_boom_02.wav": {
-      "path": "game/assets/ww1/audio/artillery/artillery_distant_boom_02.wav",
+    "game/assets/eras/ww1/audio/artillery/artillery_distant_boom_02.wav": {
+      "path": "game/assets/eras/ww1/audio/artillery/artillery_distant_boom_02.wav",
       "event_id": "artillery.distant.boom",
       "class": "explosion_far",
       "kind": "one_shot",
@@ -7049,8 +7049,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/artillery/artillery_distant_boom_03.wav": {
-      "path": "game/assets/ww1/audio/artillery/artillery_distant_boom_03.wav",
+    "game/assets/eras/ww1/audio/artillery/artillery_distant_boom_03.wav": {
+      "path": "game/assets/eras/ww1/audio/artillery/artillery_distant_boom_03.wav",
       "event_id": "artillery.distant.boom",
       "class": "explosion_far",
       "kind": "one_shot",
@@ -7093,8 +7093,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/artillery/artillery_distant_boom_04.wav": {
-      "path": "game/assets/ww1/audio/artillery/artillery_distant_boom_04.wav",
+    "game/assets/eras/ww1/audio/artillery/artillery_distant_boom_04.wav": {
+      "path": "game/assets/eras/ww1/audio/artillery/artillery_distant_boom_04.wav",
       "event_id": "artillery.distant.boom",
       "class": "explosion_far",
       "kind": "one_shot",
@@ -7137,8 +7137,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/mud_wet_01.wav": {
-      "path": "game/assets/ww1/audio/footsteps/mud_wet_01.wav",
+    "game/assets/eras/ww1/audio/footsteps/mud_wet_01.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/mud_wet_01.wav",
       "event_id": "footstep.mud.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7181,8 +7181,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/mud_wet_02.wav": {
-      "path": "game/assets/ww1/audio/footsteps/mud_wet_02.wav",
+    "game/assets/eras/ww1/audio/footsteps/mud_wet_02.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/mud_wet_02.wav",
       "event_id": "footstep.mud.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7225,8 +7225,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/mud_wet_03.wav": {
-      "path": "game/assets/ww1/audio/footsteps/mud_wet_03.wav",
+    "game/assets/eras/ww1/audio/footsteps/mud_wet_03.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/mud_wet_03.wav",
       "event_id": "footstep.mud.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7269,8 +7269,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/mud_wet_04.wav": {
-      "path": "game/assets/ww1/audio/footsteps/mud_wet_04.wav",
+    "game/assets/eras/ww1/audio/footsteps/mud_wet_04.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/mud_wet_04.wav",
       "event_id": "footstep.mud.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7313,8 +7313,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/mud_wet_05.wav": {
-      "path": "game/assets/ww1/audio/footsteps/mud_wet_05.wav",
+    "game/assets/eras/ww1/audio/footsteps/mud_wet_05.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/mud_wet_05.wav",
       "event_id": "footstep.mud.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7357,8 +7357,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/duckboard_01.wav": {
-      "path": "game/assets/ww1/audio/footsteps/duckboard_01.wav",
+    "game/assets/eras/ww1/audio/footsteps/duckboard_01.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/duckboard_01.wav",
       "event_id": "footstep.duckboard.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7401,8 +7401,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/duckboard_02.wav": {
-      "path": "game/assets/ww1/audio/footsteps/duckboard_02.wav",
+    "game/assets/eras/ww1/audio/footsteps/duckboard_02.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/duckboard_02.wav",
       "event_id": "footstep.duckboard.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7445,8 +7445,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/duckboard_03.wav": {
-      "path": "game/assets/ww1/audio/footsteps/duckboard_03.wav",
+    "game/assets/eras/ww1/audio/footsteps/duckboard_03.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/duckboard_03.wav",
       "event_id": "footstep.duckboard.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7489,8 +7489,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/duckboard_04.wav": {
-      "path": "game/assets/ww1/audio/footsteps/duckboard_04.wav",
+    "game/assets/eras/ww1/audio/footsteps/duckboard_04.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/duckboard_04.wav",
       "event_id": "footstep.duckboard.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7533,8 +7533,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/duckboard_05.wav": {
-      "path": "game/assets/ww1/audio/footsteps/duckboard_05.wav",
+    "game/assets/eras/ww1/audio/footsteps/duckboard_05.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/duckboard_05.wav",
       "event_id": "footstep.duckboard.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7577,8 +7577,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/gravel_01.wav": {
-      "path": "game/assets/ww1/audio/footsteps/gravel_01.wav",
+    "game/assets/eras/ww1/audio/footsteps/gravel_01.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/gravel_01.wav",
       "event_id": "footstep.gravel.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7621,8 +7621,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/gravel_02.wav": {
-      "path": "game/assets/ww1/audio/footsteps/gravel_02.wav",
+    "game/assets/eras/ww1/audio/footsteps/gravel_02.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/gravel_02.wav",
       "event_id": "footstep.gravel.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7665,8 +7665,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/gravel_03.wav": {
-      "path": "game/assets/ww1/audio/footsteps/gravel_03.wav",
+    "game/assets/eras/ww1/audio/footsteps/gravel_03.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/gravel_03.wav",
       "event_id": "footstep.gravel.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7709,8 +7709,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/gravel_04.wav": {
-      "path": "game/assets/ww1/audio/footsteps/gravel_04.wav",
+    "game/assets/eras/ww1/audio/footsteps/gravel_04.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/gravel_04.wav",
       "event_id": "footstep.gravel.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7753,8 +7753,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/gravel_05.wav": {
-      "path": "game/assets/ww1/audio/footsteps/gravel_05.wav",
+    "game/assets/eras/ww1/audio/footsteps/gravel_05.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/gravel_05.wav",
       "event_id": "footstep.gravel.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7797,8 +7797,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/rubble_01.wav": {
-      "path": "game/assets/ww1/audio/footsteps/rubble_01.wav",
+    "game/assets/eras/ww1/audio/footsteps/rubble_01.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/rubble_01.wav",
       "event_id": "footstep.rubble.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7841,8 +7841,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/rubble_02.wav": {
-      "path": "game/assets/ww1/audio/footsteps/rubble_02.wav",
+    "game/assets/eras/ww1/audio/footsteps/rubble_02.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/rubble_02.wav",
       "event_id": "footstep.rubble.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7885,8 +7885,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/rubble_03.wav": {
-      "path": "game/assets/ww1/audio/footsteps/rubble_03.wav",
+    "game/assets/eras/ww1/audio/footsteps/rubble_03.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/rubble_03.wav",
       "event_id": "footstep.rubble.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7929,8 +7929,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/rubble_04.wav": {
-      "path": "game/assets/ww1/audio/footsteps/rubble_04.wav",
+    "game/assets/eras/ww1/audio/footsteps/rubble_04.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/rubble_04.wav",
       "event_id": "footstep.rubble.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -7973,8 +7973,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/rubble_05.wav": {
-      "path": "game/assets/ww1/audio/footsteps/rubble_05.wav",
+    "game/assets/eras/ww1/audio/footsteps/rubble_05.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/rubble_05.wav",
       "event_id": "footstep.rubble.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -8017,8 +8017,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/water_01.wav": {
-      "path": "game/assets/ww1/audio/footsteps/water_01.wav",
+    "game/assets/eras/ww1/audio/footsteps/water_01.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/water_01.wav",
       "event_id": "footstep.water.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -8061,8 +8061,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/water_02.wav": {
-      "path": "game/assets/ww1/audio/footsteps/water_02.wav",
+    "game/assets/eras/ww1/audio/footsteps/water_02.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/water_02.wav",
       "event_id": "footstep.water.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -8105,8 +8105,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/water_03.wav": {
-      "path": "game/assets/ww1/audio/footsteps/water_03.wav",
+    "game/assets/eras/ww1/audio/footsteps/water_03.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/water_03.wav",
       "event_id": "footstep.water.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -8149,8 +8149,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/water_04.wav": {
-      "path": "game/assets/ww1/audio/footsteps/water_04.wav",
+    "game/assets/eras/ww1/audio/footsteps/water_04.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/water_04.wav",
       "event_id": "footstep.water.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -8193,8 +8193,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/footsteps/water_05.wav": {
-      "path": "game/assets/ww1/audio/footsteps/water_05.wav",
+    "game/assets/eras/ww1/audio/footsteps/water_05.wav": {
+      "path": "game/assets/eras/ww1/audio/footsteps/water_05.wav",
       "event_id": "footstep.water.walk",
       "class": "footstep_walk",
       "kind": "one_shot",
@@ -8237,8 +8237,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/gear/gear_rattle_sprint_01.wav": {
-      "path": "game/assets/ww1/audio/gear/gear_rattle_sprint_01.wav",
+    "game/assets/eras/ww1/audio/gear/gear_rattle_sprint_01.wav": {
+      "path": "game/assets/eras/ww1/audio/gear/gear_rattle_sprint_01.wav",
       "event_id": "gear.rattle.sprint",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -8281,8 +8281,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/gear/gear_rattle_sprint_02.wav": {
-      "path": "game/assets/ww1/audio/gear/gear_rattle_sprint_02.wav",
+    "game/assets/eras/ww1/audio/gear/gear_rattle_sprint_02.wav": {
+      "path": "game/assets/eras/ww1/audio/gear/gear_rattle_sprint_02.wav",
       "event_id": "gear.rattle.sprint",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -8325,8 +8325,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/gear/gear_rattle_sprint_03.wav": {
-      "path": "game/assets/ww1/audio/gear/gear_rattle_sprint_03.wav",
+    "game/assets/eras/ww1/audio/gear/gear_rattle_sprint_03.wav": {
+      "path": "game/assets/eras/ww1/audio/gear/gear_rattle_sprint_03.wav",
       "event_id": "gear.rattle.sprint",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -8369,8 +8369,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/gear/leather_creak_01.wav": {
-      "path": "game/assets/ww1/audio/gear/leather_creak_01.wav",
+    "game/assets/eras/ww1/audio/gear/leather_creak_01.wav": {
+      "path": "game/assets/eras/ww1/audio/gear/leather_creak_01.wav",
       "event_id": "gear.leather.creak",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -8413,8 +8413,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/gear/leather_creak_02.wav": {
-      "path": "game/assets/ww1/audio/gear/leather_creak_02.wav",
+    "game/assets/eras/ww1/audio/gear/leather_creak_02.wav": {
+      "path": "game/assets/eras/ww1/audio/gear/leather_creak_02.wav",
       "event_id": "gear.leather.creak",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -8457,8 +8457,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/gear/leather_creak_03.wav": {
-      "path": "game/assets/ww1/audio/gear/leather_creak_03.wav",
+    "game/assets/eras/ww1/audio/gear/leather_creak_03.wav": {
+      "path": "game/assets/eras/ww1/audio/gear/leather_creak_03.wav",
       "event_id": "gear.leather.creak",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -8501,8 +8501,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/whiz_crack_01.wav": {
-      "path": "game/assets/ww1/audio/impacts/whiz_crack_01.wav",
+    "game/assets/eras/ww1/audio/impacts/whiz_crack_01.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/whiz_crack_01.wav",
       "event_id": "impact.whiz.crack",
       "class": "whiz_crack",
       "kind": "one_shot",
@@ -8545,8 +8545,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/whiz_crack_02.wav": {
-      "path": "game/assets/ww1/audio/impacts/whiz_crack_02.wav",
+    "game/assets/eras/ww1/audio/impacts/whiz_crack_02.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/whiz_crack_02.wav",
       "event_id": "impact.whiz.crack",
       "class": "whiz_crack",
       "kind": "one_shot",
@@ -8589,8 +8589,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/whiz_crack_03.wav": {
-      "path": "game/assets/ww1/audio/impacts/whiz_crack_03.wav",
+    "game/assets/eras/ww1/audio/impacts/whiz_crack_03.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/whiz_crack_03.wav",
       "event_id": "impact.whiz.crack",
       "class": "whiz_crack",
       "kind": "one_shot",
@@ -8633,8 +8633,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/whiz_crack_04.wav": {
-      "path": "game/assets/ww1/audio/impacts/whiz_crack_04.wav",
+    "game/assets/eras/ww1/audio/impacts/whiz_crack_04.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/whiz_crack_04.wav",
       "event_id": "impact.whiz.crack",
       "class": "whiz_crack",
       "kind": "one_shot",
@@ -8677,8 +8677,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/ricochet_01.wav": {
-      "path": "game/assets/ww1/audio/impacts/ricochet_01.wav",
+    "game/assets/eras/ww1/audio/impacts/ricochet_01.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/ricochet_01.wav",
       "event_id": "impact.ricochet",
       "class": "impact",
       "kind": "one_shot",
@@ -8721,8 +8721,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/ricochet_02.wav": {
-      "path": "game/assets/ww1/audio/impacts/ricochet_02.wav",
+    "game/assets/eras/ww1/audio/impacts/ricochet_02.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/ricochet_02.wav",
       "event_id": "impact.ricochet",
       "class": "impact",
       "kind": "one_shot",
@@ -8765,8 +8765,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/ricochet_03.wav": {
-      "path": "game/assets/ww1/audio/impacts/ricochet_03.wav",
+    "game/assets/eras/ww1/audio/impacts/ricochet_03.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/ricochet_03.wav",
       "event_id": "impact.ricochet",
       "class": "impact",
       "kind": "one_shot",
@@ -8809,8 +8809,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/ricochet_04.wav": {
-      "path": "game/assets/ww1/audio/impacts/ricochet_04.wav",
+    "game/assets/eras/ww1/audio/impacts/ricochet_04.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/ricochet_04.wav",
       "event_id": "impact.ricochet",
       "class": "impact",
       "kind": "one_shot",
@@ -8853,8 +8853,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/impact_mud_01.wav": {
-      "path": "game/assets/ww1/audio/impacts/impact_mud_01.wav",
+    "game/assets/eras/ww1/audio/impacts/impact_mud_01.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/impact_mud_01.wav",
       "event_id": "impact.mud",
       "class": "impact",
       "kind": "one_shot",
@@ -8897,8 +8897,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/impact_mud_02.wav": {
-      "path": "game/assets/ww1/audio/impacts/impact_mud_02.wav",
+    "game/assets/eras/ww1/audio/impacts/impact_mud_02.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/impact_mud_02.wav",
       "event_id": "impact.mud",
       "class": "impact",
       "kind": "one_shot",
@@ -8941,8 +8941,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/impact_mud_03.wav": {
-      "path": "game/assets/ww1/audio/impacts/impact_mud_03.wav",
+    "game/assets/eras/ww1/audio/impacts/impact_mud_03.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/impact_mud_03.wav",
       "event_id": "impact.mud",
       "class": "impact",
       "kind": "one_shot",
@@ -8985,8 +8985,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/impact_mud_04.wav": {
-      "path": "game/assets/ww1/audio/impacts/impact_mud_04.wav",
+    "game/assets/eras/ww1/audio/impacts/impact_mud_04.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/impact_mud_04.wav",
       "event_id": "impact.mud",
       "class": "impact",
       "kind": "one_shot",
@@ -9029,8 +9029,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/impact_wood_01.wav": {
-      "path": "game/assets/ww1/audio/impacts/impact_wood_01.wav",
+    "game/assets/eras/ww1/audio/impacts/impact_wood_01.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/impact_wood_01.wav",
       "event_id": "impact.wood",
       "class": "impact",
       "kind": "one_shot",
@@ -9073,8 +9073,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/impact_metal_01.wav": {
-      "path": "game/assets/ww1/audio/impacts/impact_metal_01.wav",
+    "game/assets/eras/ww1/audio/impacts/impact_metal_01.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/impact_metal_01.wav",
       "event_id": "impact.metal",
       "class": "impact",
       "kind": "one_shot",
@@ -9117,8 +9117,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/impact_metal_02.wav": {
-      "path": "game/assets/ww1/audio/impacts/impact_metal_02.wav",
+    "game/assets/eras/ww1/audio/impacts/impact_metal_02.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/impact_metal_02.wav",
       "event_id": "impact.metal",
       "class": "impact",
       "kind": "one_shot",
@@ -9161,8 +9161,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/impact_metal_03.wav": {
-      "path": "game/assets/ww1/audio/impacts/impact_metal_03.wav",
+    "game/assets/eras/ww1/audio/impacts/impact_metal_03.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/impact_metal_03.wav",
       "event_id": "impact.metal",
       "class": "impact",
       "kind": "one_shot",
@@ -9205,8 +9205,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/impact_water_00.wav": {
-      "path": "game/assets/ww1/audio/impacts/impact_water_00.wav",
+    "game/assets/eras/ww1/audio/impacts/impact_water_00.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/impact_water_00.wav",
       "event_id": "impact.water",
       "class": "impact",
       "kind": "one_shot",
@@ -9249,8 +9249,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/impact_water_01.wav": {
-      "path": "game/assets/ww1/audio/impacts/impact_water_01.wav",
+    "game/assets/eras/ww1/audio/impacts/impact_water_01.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/impact_water_01.wav",
       "event_id": "impact.water",
       "class": "impact",
       "kind": "one_shot",
@@ -9293,8 +9293,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/impact_water_02.wav": {
-      "path": "game/assets/ww1/audio/impacts/impact_water_02.wav",
+    "game/assets/eras/ww1/audio/impacts/impact_water_02.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/impact_water_02.wav",
       "event_id": "impact.water",
       "class": "impact",
       "kind": "one_shot",
@@ -9337,8 +9337,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/impacts/impact_water_03.wav": {
-      "path": "game/assets/ww1/audio/impacts/impact_water_03.wav",
+    "game/assets/eras/ww1/audio/impacts/impact_water_03.wav": {
+      "path": "game/assets/eras/ww1/audio/impacts/impact_water_03.wav",
       "event_id": "impact.water",
       "class": "impact",
       "kind": "one_shot",
@@ -9381,8 +9381,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/melee/bayonet_swish_01.wav": {
-      "path": "game/assets/ww1/audio/melee/bayonet_swish_01.wav",
+    "game/assets/eras/ww1/audio/melee/bayonet_swish_01.wav": {
+      "path": "game/assets/eras/ww1/audio/melee/bayonet_swish_01.wav",
       "event_id": "melee.bayonet.swish",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -9425,8 +9425,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/melee/bayonet_swish_02.wav": {
-      "path": "game/assets/ww1/audio/melee/bayonet_swish_02.wav",
+    "game/assets/eras/ww1/audio/melee/bayonet_swish_02.wav": {
+      "path": "game/assets/eras/ww1/audio/melee/bayonet_swish_02.wav",
       "event_id": "melee.bayonet.swish",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -9469,8 +9469,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/melee/bayonet_swish_03.wav": {
-      "path": "game/assets/ww1/audio/melee/bayonet_swish_03.wav",
+    "game/assets/eras/ww1/audio/melee/bayonet_swish_03.wav": {
+      "path": "game/assets/eras/ww1/audio/melee/bayonet_swish_03.wav",
       "event_id": "melee.bayonet.swish",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -9513,8 +9513,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/melee/bayonet_swish_04.wav": {
-      "path": "game/assets/ww1/audio/melee/bayonet_swish_04.wav",
+    "game/assets/eras/ww1/audio/melee/bayonet_swish_04.wav": {
+      "path": "game/assets/eras/ww1/audio/melee/bayonet_swish_04.wav",
       "event_id": "melee.bayonet.swish",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -9557,8 +9557,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/melee/bayonet_stab_01.wav": {
-      "path": "game/assets/ww1/audio/melee/bayonet_stab_01.wav",
+    "game/assets/eras/ww1/audio/melee/bayonet_stab_01.wav": {
+      "path": "game/assets/eras/ww1/audio/melee/bayonet_stab_01.wav",
       "event_id": "melee.bayonet.stab",
       "class": "impact",
       "kind": "one_shot",
@@ -9601,8 +9601,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/melee/bayonet_stab_02.wav": {
-      "path": "game/assets/ww1/audio/melee/bayonet_stab_02.wav",
+    "game/assets/eras/ww1/audio/melee/bayonet_stab_02.wav": {
+      "path": "game/assets/eras/ww1/audio/melee/bayonet_stab_02.wav",
       "event_id": "melee.bayonet.stab",
       "class": "impact",
       "kind": "one_shot",
@@ -9645,8 +9645,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/melee/bayonet_stab_03.wav": {
-      "path": "game/assets/ww1/audio/melee/bayonet_stab_03.wav",
+    "game/assets/eras/ww1/audio/melee/bayonet_stab_03.wav": {
+      "path": "game/assets/eras/ww1/audio/melee/bayonet_stab_03.wav",
       "event_id": "melee.bayonet.stab",
       "class": "impact",
       "kind": "one_shot",
@@ -9689,8 +9689,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/melee/bayonet_stab_04.wav": {
-      "path": "game/assets/ww1/audio/melee/bayonet_stab_04.wav",
+    "game/assets/eras/ww1/audio/melee/bayonet_stab_04.wav": {
+      "path": "game/assets/eras/ww1/audio/melee/bayonet_stab_04.wav",
       "event_id": "melee.bayonet.stab",
       "class": "impact",
       "kind": "one_shot",
@@ -9733,8 +9733,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/melee/scabbard_rattle_01.wav": {
-      "path": "game/assets/ww1/audio/melee/scabbard_rattle_01.wav",
+    "game/assets/eras/ww1/audio/melee/scabbard_rattle_01.wav": {
+      "path": "game/assets/eras/ww1/audio/melee/scabbard_rattle_01.wav",
       "event_id": "melee.scabbard.rattle",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -9777,8 +9777,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/melee/scabbard_rattle_02.wav": {
-      "path": "game/assets/ww1/audio/melee/scabbard_rattle_02.wav",
+    "game/assets/eras/ww1/audio/melee/scabbard_rattle_02.wav": {
+      "path": "game/assets/eras/ww1/audio/melee/scabbard_rattle_02.wav",
       "event_id": "melee.scabbard.rattle",
       "class": "mechanical_foley",
       "kind": "one_shot",
@@ -9821,8 +9821,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ambience/wind_open_field.ogg": {
-      "path": "game/assets/ww1/audio/ambience/wind_open_field.ogg",
+    "game/assets/eras/ww1/audio/ambience/wind_open_field.ogg": {
+      "path": "game/assets/eras/ww1/audio/ambience/wind_open_field.ogg",
       "event_id": "ambience.wind_open",
       "class": "ambience_bed",
       "kind": "bed",
@@ -9864,8 +9864,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ambience/wind_trench.ogg": {
-      "path": "game/assets/ww1/audio/ambience/wind_trench.ogg",
+    "game/assets/eras/ww1/audio/ambience/wind_trench.ogg": {
+      "path": "game/assets/eras/ww1/audio/ambience/wind_trench.ogg",
       "event_id": "ambience.wind_trench",
       "class": "ambience_bed",
       "kind": "bed",
@@ -9907,8 +9907,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ambience/rain.ogg": {
-      "path": "game/assets/ww1/audio/ambience/rain.ogg",
+    "game/assets/eras/ww1/audio/ambience/rain.ogg": {
+      "path": "game/assets/eras/ww1/audio/ambience/rain.ogg",
       "event_id": "ambience.rain",
       "class": "ambience_bed",
       "kind": "bed",
@@ -9950,8 +9950,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ambience/distant_rumble.ogg": {
-      "path": "game/assets/ww1/audio/ambience/distant_rumble.ogg",
+    "game/assets/eras/ww1/audio/ambience/distant_rumble.ogg": {
+      "path": "game/assets/eras/ww1/audio/ambience/distant_rumble.ogg",
       "event_id": "ambience.distant_rumble",
       "class": "ambience_bed",
       "kind": "bed",
@@ -9993,8 +9993,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ambience/drip.ogg": {
-      "path": "game/assets/ww1/audio/ambience/drip.ogg",
+    "game/assets/eras/ww1/audio/ambience/drip.ogg": {
+      "path": "game/assets/eras/ww1/audio/ambience/drip.ogg",
       "event_id": "ambience.drip",
       "class": "ambience_bed",
       "kind": "bed",
@@ -10036,8 +10036,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ambience/rats_flies.ogg": {
-      "path": "game/assets/ww1/audio/ambience/rats_flies.ogg",
+    "game/assets/eras/ww1/audio/ambience/rats_flies.ogg": {
+      "path": "game/assets/eras/ww1/audio/ambience/rats_flies.ogg",
       "event_id": "ambience.rats_flies",
       "class": "ambience_bed",
       "kind": "bed",
@@ -10079,8 +10079,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ambience/fire_crackle.ogg": {
-      "path": "game/assets/ww1/audio/ambience/fire_crackle.ogg",
+    "game/assets/eras/ww1/audio/ambience/fire_crackle.ogg": {
+      "path": "game/assets/eras/ww1/audio/ambience/fire_crackle.ogg",
       "event_id": "ambience.fire_crackle",
       "class": "ambience_bed",
       "kind": "bed",
@@ -10122,8 +10122,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ambience/distant_battle.ogg": {
-      "path": "game/assets/ww1/audio/ambience/distant_battle.ogg",
+    "game/assets/eras/ww1/audio/ambience/distant_battle.ogg": {
+      "path": "game/assets/eras/ww1/audio/ambience/distant_battle.ogg",
       "event_id": "ambience.distant_battle",
       "class": "ambience_bed",
       "kind": "bed",
@@ -10165,8 +10165,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/detail/drip_00.wav": {
-      "path": "game/assets/ww1/audio/detail/drip_00.wav",
+    "game/assets/eras/ww1/audio/detail/drip_00.wav": {
+      "path": "game/assets/eras/ww1/audio/detail/drip_00.wav",
       "event_id": "detail.drip",
       "class": "detail_emitter",
       "kind": "one_shot",
@@ -10209,8 +10209,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/detail/drip_01.wav": {
-      "path": "game/assets/ww1/audio/detail/drip_01.wav",
+    "game/assets/eras/ww1/audio/detail/drip_01.wav": {
+      "path": "game/assets/eras/ww1/audio/detail/drip_01.wav",
       "event_id": "detail.drip",
       "class": "detail_emitter",
       "kind": "one_shot",
@@ -10253,8 +10253,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/detail/drip_03.wav": {
-      "path": "game/assets/ww1/audio/detail/drip_03.wav",
+    "game/assets/eras/ww1/audio/detail/drip_03.wav": {
+      "path": "game/assets/eras/ww1/audio/detail/drip_03.wav",
       "event_id": "detail.drip",
       "class": "detail_emitter",
       "kind": "one_shot",
@@ -10297,8 +10297,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/detail/drip_04.wav": {
-      "path": "game/assets/ww1/audio/detail/drip_04.wav",
+    "game/assets/eras/ww1/audio/detail/drip_04.wav": {
+      "path": "game/assets/eras/ww1/audio/detail/drip_04.wav",
       "event_id": "detail.drip",
       "class": "detail_emitter",
       "kind": "one_shot",
@@ -10341,8 +10341,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/detail/wood_creak_01.wav": {
-      "path": "game/assets/ww1/audio/detail/wood_creak_01.wav",
+    "game/assets/eras/ww1/audio/detail/wood_creak_01.wav": {
+      "path": "game/assets/eras/ww1/audio/detail/wood_creak_01.wav",
       "event_id": "detail.wood_creak",
       "class": "detail_emitter",
       "kind": "one_shot",
@@ -10385,8 +10385,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/detail/wood_creak_02.wav": {
-      "path": "game/assets/ww1/audio/detail/wood_creak_02.wav",
+    "game/assets/eras/ww1/audio/detail/wood_creak_02.wav": {
+      "path": "game/assets/eras/ww1/audio/detail/wood_creak_02.wav",
       "event_id": "detail.wood_creak",
       "class": "detail_emitter",
       "kind": "one_shot",
@@ -10429,8 +10429,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/detail/wood_creak_03.wav": {
-      "path": "game/assets/ww1/audio/detail/wood_creak_03.wav",
+    "game/assets/eras/ww1/audio/detail/wood_creak_03.wav": {
+      "path": "game/assets/eras/ww1/audio/detail/wood_creak_03.wav",
       "event_id": "detail.wood_creak",
       "class": "detail_emitter",
       "kind": "one_shot",
@@ -10473,8 +10473,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/detail/wood_creak_04.wav": {
-      "path": "game/assets/ww1/audio/detail/wood_creak_04.wav",
+    "game/assets/eras/ww1/audio/detail/wood_creak_04.wav": {
+      "path": "game/assets/eras/ww1/audio/detail/wood_creak_04.wav",
       "event_id": "detail.wood_creak",
       "class": "detail_emitter",
       "kind": "one_shot",
@@ -10517,8 +10517,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/detail/rat_01.wav": {
-      "path": "game/assets/ww1/audio/detail/rat_01.wav",
+    "game/assets/eras/ww1/audio/detail/rat_01.wav": {
+      "path": "game/assets/eras/ww1/audio/detail/rat_01.wav",
       "event_id": "detail.rat",
       "class": "detail_emitter",
       "kind": "one_shot",
@@ -10561,8 +10561,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/detail/rat_02.wav": {
-      "path": "game/assets/ww1/audio/detail/rat_02.wav",
+    "game/assets/eras/ww1/audio/detail/rat_02.wav": {
+      "path": "game/assets/eras/ww1/audio/detail/rat_02.wav",
       "event_id": "detail.rat",
       "class": "detail_emitter",
       "kind": "one_shot",
@@ -10605,8 +10605,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/detail/rat_03.wav": {
-      "path": "game/assets/ww1/audio/detail/rat_03.wav",
+    "game/assets/eras/ww1/audio/detail/rat_03.wav": {
+      "path": "game/assets/eras/ww1/audio/detail/rat_03.wav",
       "event_id": "detail.rat",
       "class": "detail_emitter",
       "kind": "one_shot",
@@ -10649,8 +10649,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/detail/field_telephone_01.wav": {
-      "path": "game/assets/ww1/audio/detail/field_telephone_01.wav",
+    "game/assets/eras/ww1/audio/detail/field_telephone_01.wav": {
+      "path": "game/assets/eras/ww1/audio/detail/field_telephone_01.wav",
       "event_id": "detail.field_telephone",
       "class": "detail_emitter",
       "kind": "one_shot",
@@ -10693,8 +10693,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/detail/field_telephone_02.wav": {
-      "path": "game/assets/ww1/audio/detail/field_telephone_02.wav",
+    "game/assets/eras/ww1/audio/detail/field_telephone_02.wav": {
+      "path": "game/assets/eras/ww1/audio/detail/field_telephone_02.wav",
       "event_id": "detail.field_telephone",
       "class": "detail_emitter",
       "kind": "one_shot",
@@ -10737,8 +10737,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/detail/field_telephone_03.wav": {
-      "path": "game/assets/ww1/audio/detail/field_telephone_03.wav",
+    "game/assets/eras/ww1/audio/detail/field_telephone_03.wav": {
+      "path": "game/assets/eras/ww1/audio/detail/field_telephone_03.wav",
       "event_id": "detail.field_telephone",
       "class": "detail_emitter",
       "kind": "one_shot",
@@ -10781,8 +10781,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/paper_rustle_00.wav": {
-      "path": "game/assets/ww1/audio/ui/paper_rustle_00.wav",
+    "game/assets/eras/ww1/audio/ui/paper_rustle_00.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/paper_rustle_00.wav",
       "event_id": "ui.paper.rustle",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -10825,8 +10825,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/paper_rustle_01.wav": {
-      "path": "game/assets/ww1/audio/ui/paper_rustle_01.wav",
+    "game/assets/eras/ww1/audio/ui/paper_rustle_01.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/paper_rustle_01.wav",
       "event_id": "ui.paper.rustle",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -10869,8 +10869,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/paper_rustle_03.wav": {
-      "path": "game/assets/ww1/audio/ui/paper_rustle_03.wav",
+    "game/assets/eras/ww1/audio/ui/paper_rustle_03.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/paper_rustle_03.wav",
       "event_id": "ui.paper.rustle",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -10913,8 +10913,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/paper_rustle_04.wav": {
-      "path": "game/assets/ww1/audio/ui/paper_rustle_04.wav",
+    "game/assets/eras/ww1/audio/ui/paper_rustle_04.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/paper_rustle_04.wav",
       "event_id": "ui.paper.rustle",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -10957,8 +10957,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/wood_click_01.wav": {
-      "path": "game/assets/ww1/audio/ui/wood_click_01.wav",
+    "game/assets/eras/ww1/audio/ui/wood_click_01.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/wood_click_01.wav",
       "event_id": "ui.wood.click",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -11001,8 +11001,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/wood_click_02.wav": {
-      "path": "game/assets/ww1/audio/ui/wood_click_02.wav",
+    "game/assets/eras/ww1/audio/ui/wood_click_02.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/wood_click_02.wav",
       "event_id": "ui.wood.click",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -11045,8 +11045,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/wood_click_03.wav": {
-      "path": "game/assets/ww1/audio/ui/wood_click_03.wav",
+    "game/assets/eras/ww1/audio/ui/wood_click_03.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/wood_click_03.wav",
       "event_id": "ui.wood.click",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -11089,8 +11089,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/wood_click_04.wav": {
-      "path": "game/assets/ww1/audio/ui/wood_click_04.wav",
+    "game/assets/eras/ww1/audio/ui/wood_click_04.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/wood_click_04.wav",
       "event_id": "ui.wood.click",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -11133,8 +11133,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/metal_click_01.wav": {
-      "path": "game/assets/ww1/audio/ui/metal_click_01.wav",
+    "game/assets/eras/ww1/audio/ui/metal_click_01.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/metal_click_01.wav",
       "event_id": "ui.metal.click",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -11177,8 +11177,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/metal_click_02.wav": {
-      "path": "game/assets/ww1/audio/ui/metal_click_02.wav",
+    "game/assets/eras/ww1/audio/ui/metal_click_02.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/metal_click_02.wav",
       "event_id": "ui.metal.click",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -11221,8 +11221,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/metal_click_03.wav": {
-      "path": "game/assets/ww1/audio/ui/metal_click_03.wav",
+    "game/assets/eras/ww1/audio/ui/metal_click_03.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/metal_click_03.wav",
       "event_id": "ui.metal.click",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -11265,8 +11265,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/leather_pouch_01.wav": {
-      "path": "game/assets/ww1/audio/ui/leather_pouch_01.wav",
+    "game/assets/eras/ww1/audio/ui/leather_pouch_01.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/leather_pouch_01.wav",
       "event_id": "ui.leather.pouch",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -11309,8 +11309,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/leather_pouch_02.wav": {
-      "path": "game/assets/ww1/audio/ui/leather_pouch_02.wav",
+    "game/assets/eras/ww1/audio/ui/leather_pouch_02.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/leather_pouch_02.wav",
       "event_id": "ui.leather.pouch",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -11353,8 +11353,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/leather_pouch_03.wav": {
-      "path": "game/assets/ww1/audio/ui/leather_pouch_03.wav",
+    "game/assets/eras/ww1/audio/ui/leather_pouch_03.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/leather_pouch_03.wav",
       "event_id": "ui.leather.pouch",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -11397,8 +11397,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/typewriter_key_00.wav": {
-      "path": "game/assets/ww1/audio/ui/typewriter_key_00.wav",
+    "game/assets/eras/ww1/audio/ui/typewriter_key_00.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/typewriter_key_00.wav",
       "event_id": "ui.typewriter.key",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -11441,8 +11441,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/typewriter_key_01.wav": {
-      "path": "game/assets/ww1/audio/ui/typewriter_key_01.wav",
+    "game/assets/eras/ww1/audio/ui/typewriter_key_01.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/typewriter_key_01.wav",
       "event_id": "ui.typewriter.key",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -11485,8 +11485,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/typewriter_key_03.wav": {
-      "path": "game/assets/ww1/audio/ui/typewriter_key_03.wav",
+    "game/assets/eras/ww1/audio/ui/typewriter_key_03.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/typewriter_key_03.wav",
       "event_id": "ui.typewriter.key",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -11529,8 +11529,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/typewriter_key_04.wav": {
-      "path": "game/assets/ww1/audio/ui/typewriter_key_04.wav",
+    "game/assets/eras/ww1/audio/ui/typewriter_key_04.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/typewriter_key_04.wav",
       "event_id": "ui.typewriter.key",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -11573,8 +11573,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/field_telephone_01.wav": {
-      "path": "game/assets/ww1/audio/ui/field_telephone_01.wav",
+    "game/assets/eras/ww1/audio/ui/field_telephone_01.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/field_telephone_01.wav",
       "event_id": "ui.field_telephone",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -11617,8 +11617,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/field_telephone_02.wav": {
-      "path": "game/assets/ww1/audio/ui/field_telephone_02.wav",
+    "game/assets/eras/ww1/audio/ui/field_telephone_02.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/field_telephone_02.wav",
       "event_id": "ui.field_telephone",
       "class": "ui_foley",
       "kind": "one_shot",
@@ -11661,8 +11661,8 @@
         }
       ]
     },
-    "game/assets/ww1/audio/ui/field_telephone_03.wav": {
-      "path": "game/assets/ww1/audio/ui/field_telephone_03.wav",
+    "game/assets/eras/ww1/audio/ui/field_telephone_03.wav": {
+      "path": "game/assets/eras/ww1/audio/ui/field_telephone_03.wav",
       "event_id": "ui.field_telephone",
       "class": "ui_foley",
       "kind": "one_shot",
