@@ -5,9 +5,9 @@ extends "res://tests/framework/test_case.gd"
 const KitRulesScript = preload("res://game/src/rules/kit_rules.gd")
 const SectionRulesScript = preload("res://game/src/rules/section_work_rules.gd")
 const PATTERNS_PATH := "res://game/data/kit_patterns.json"
-const WW1_PATH := "res://game/data/ww1/kit_ww1.json"
+const WW1_PATH := "res://game/data/eras/ww1/kit_ww1.json"
 const SYNTHETIC_PATH := "res://game/tests/fixtures/multi_era/synthetic_kit_test_1918.json"
-const MISSIONS_PATH := "res://game/data/ww1/missions_ww1.json"
+const MISSIONS_PATH := "res://game/data/eras/ww1/missions_ww1.json"
 
 
 func _load_json(path: String) -> Variant:
@@ -580,10 +580,10 @@ func test_section_work_rules_errors_and_edges() -> void:
 	var EraRegistryScript = load("res://game/src/rules/era_registry.gd")
 	var registry: EraRegistry = EraRegistryScript.from_path("res://game/data/era_profiles.json")
 	assert_true(registry.is_valid())
-	assert_eq(registry.kit_manifest_path(), "res://game/data/ww1/kit_ww1.json")
+	assert_eq(registry.kit_manifest_path(), "res://game/data/eras/ww1/kit_ww1.json")
 	assert_eq(registry.kit_patterns_path(), "res://game/data/kit_patterns.json")
 	var plan: Dictionary = registry.build_loading_plan({"id": "ww1_over_the_top", "era": "ww1", "kind": "assault"})
-	assert_eq(str(plan.get("kit_manifest", "")), "res://game/data/ww1/kit_ww1.json")
+	assert_eq(str(plan.get("kit_manifest", "")), "res://game/data/eras/ww1/kit_ww1.json")
 	assert_eq(str(plan.get("kit_patterns", "")), "res://game/data/kit_patterns.json")
 	var synthetic_registry: EraRegistry = EraRegistryScript.from_path(
 		"res://game/tests/fixtures/multi_era/synthetic_era_profiles.json"

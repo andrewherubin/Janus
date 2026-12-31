@@ -117,8 +117,8 @@ func test_planned_resources_cover_mission_shaders_characters_audio_and_content()
 	]:
 		assert_has(paths, required_path)
 	var content_paths := LoadingRules.category_paths_for_contract(contract, "content")
-	assert_true(content_paths.has("res://game/data/ww1/sector_ancre_juniper.json"))
-	assert_true(content_paths.has("res://game/data/ww1/roles_ww1.json"))
+	assert_true(content_paths.has("res://game/data/eras/ww1/sector_ancre_juniper.json"))
+	assert_true(content_paths.has("res://game/data/eras/ww1/roles_ww1.json"))
 	assert_true(content_paths.has("res://game/data/era_profiles.json"))
 	for content_path in content_paths:
 		assert_true(FileAccess.file_exists(content_path), "content file should exist: %s" % content_path)
