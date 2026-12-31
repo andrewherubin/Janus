@@ -279,3 +279,74 @@ static func mirror_yaw_deg(yaw_deg: float) -> float:
 
 static func view_yaw_deg_for_side(side: String) -> float:
 	return 0.0 if side == SIDE_BRITISH else 180.0
+
+
+## Fire-sector sightline & cover constants/geometry. Pure deterministic helpers
+## mirrored from the WW1 trench mission runtime so tests can assert that a
+## standing soldier can see and fire over a fire-bay lip (while crouched stays
+## shielded) and that cover classification lines up with the compiled terrain.
+const STAND_EYE_M := 1.60
+const CROUCH_EYE_M := 1.15
+const FIRE_STEP_RISE_M := 0.33
+const FIRE_LIP_RISE_M := 1.35
+const COVER_SAMPLE_RADIUS_M := 2.6
+const COVER_NORMALIZE_M := 1.5
+const LOS_SAMPLE_STEP_M := 2.0
+const LOS_GROUND_CLEARANCE_M := 0.18
+
+
+## Highest ground height along a forward (or arbitrary) 2-D ray between
+## `min_d`..`max_d`, used to measure the parapet/fire-lip crest a muzzle must
+## clear. `dir` is normalized.
+func forward_crest(
+	x: float, z: float, dir: Vector2, min_d: float, max_d: float, step: float = 0.5
+) -> float:
+	var crest: float = -INF
+	var d: float = maxf(0.0, min_d)
+	var limit: float = maxf(max_d, 0.0)
+	while d <= limit + 1e-6:
+		crest = maxf(crest, ground_height(x + dir.x * d, z + dir.y * d))
+		d += step
+	return crest
+
+
+## Normalized 4-sample terrain cover at a point: the maximum ground rise in the
+## four cardinal directions divided by `normalize`, clamped to [0, 1]. Mirrors
+## the mission runtime `_terrain_cover_at` classification (1.0 = deep cover).
+func cover_normalized(
+	x: float, z: float, radius: float = COVER_SAMPLE_RADIUS_M, normalize: float = COVER_NORMALIZE_M
+) -> float:
+	var y: float = ground_height(x, z)
+	var max_rise: float = 0.0
+	for off in [Vector2(radius, 0.0), Vector2(-radius, 0.0), Vector2(0.0, radius), Vector2(0.0, -radius)]:
+		max_rise = maxf(max_rise, ground_height(x + off.x, z + off.y) - y)
+	if normalize <= 0.0:
+		return 0.0
+	return clampf(max_rise / normalize, 0.0, 1.0)
+
+
+## Terrain-only line of sight between two elevated points: false if any sampled
+## ground column rises above the sightline plus `clearance`. Mirrors the mission
+## runtime `_has_los` (no kit colliders, by design).
+func los_clear(
+	ax: float, ay: float, az: float, bx: float, by: float, bz: float,
+	step: float = LOS_SAMPLE_STEP_M, clearance: float = LOS_GROUND_CLEARANCE_M
+) -> bool:
+	var dx: float = bx - ax
+	var dy: float = by - ay
+	var dz: float = bz - az
+	var dist: float = sqrt(dx * dx + dy * dy + dz * dz)
+	if dist < 0.5:
+		return true
+	var ux: float = dx / dist
+	var uy: float = dy / dist
+	var uz: float = dz / dist
+	var t: float = step
+	while t < dist - 0.5:
+		var px: float = ax + ux * t
+		var py: float = ay + uy * t
+		var pz: float = az + uz * t
+		if ground_height(px, pz) > py + clearance:
+			return false
+		t += step
+	return true

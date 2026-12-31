@@ -26,7 +26,7 @@ const COLOR_GOLD_BRIGHT := Color(0.980, 0.880, 0.580, 1.0)
 const COLOR_GOLD_DARK := Color(0.110, 0.095, 0.055, 1.0)
 const COLOR_TEXT := Color(0.915, 0.925, 0.875, 1.0)
 const COLOR_MUTED := Color(0.650, 0.685, 0.625, 1.0)
-const COLOR_DIM := Color(0.450, 0.490, 0.440, 1.0)
+const COLOR_DIM := Color(0.502, 0.541, 0.490, 1.0)
 const COLOR_SUCCESS := Color(0.580, 0.860, 0.600, 1.0)
 const COLOR_WARNING := Color(0.960, 0.790, 0.380, 1.0)
 const COLOR_DANGER := Color(0.940, 0.430, 0.370, 1.0)
@@ -128,6 +128,29 @@ static func accessibility_text_color(color: Color) -> Color:
 		return boosted
 	var bright := maxf(color.r, maxf(color.g, 0.94))
 	return Color(maxf(bright, 0.95), maxf(color.g, 0.96), maxf(color.b, 0.90), maxf(color.a, 0.96))
+
+
+## WCAG 2.x relative luminance of an sRGB color (0..1), used to calculate the
+## text/backdrop contrast ratio. Deterministic and headless-safe.
+static func _channel_linear(channel: float) -> float:
+	var c := clampf(channel, 0.0, 1.0)
+	if c <= 0.04045:
+		return c / 12.92
+	return pow((c + 0.055) / 1.055, 2.4)
+
+
+static func relative_luminance(color: Color) -> float:
+	return 0.2126 * _channel_linear(color.r) + 0.7152 * _channel_linear(color.g) + 0.0722 * _channel_linear(color.b)
+
+
+## WCAG 2.x contrast ratio between two sRGB colors (1.0..21.0). Symmetric:
+## swapping foreground/background yields the same ratio.
+static func contrast_ratio(fg: Color, bg: Color) -> float:
+	var fg_lum := relative_luminance(fg)
+	var bg_lum := relative_luminance(bg)
+	var lighter := maxf(fg_lum, bg_lum)
+	var darker := minf(fg_lum, bg_lum)
+	return (lighter + 0.05) / (darker + 0.05)
 
 
 static func _play_ui_sound(sound_name: String) -> void:

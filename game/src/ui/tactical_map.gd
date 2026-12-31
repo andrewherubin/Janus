@@ -12,6 +12,10 @@ signal pin_selected(contract_index: int, mission_id: String)
 
 const PIN_HIT_RADIUS := 20.0
 const PIN_RADIUS := 13.0
+# Readable, AA-friendly label/coordinate sizes; kept as tokens so tests can lock
+# the legibility floor (no sub-10px map labels).
+const MAP_LABEL_FONT_SIZE := 11
+const MAP_COORD_FONT_SIZE := 10
 const FIELD_PATCHES: Array = [
 	[Vector2(0.05, 0.06), Vector2(0.26, 0.04), Vector2(0.30, 0.20), Vector2(0.08, 0.23)],
 	[Vector2(0.36, 0.05), Vector2(0.62, 0.08), Vector2(0.59, 0.24), Vector2(0.34, 0.20)],
@@ -453,20 +457,20 @@ func _draw_grid(rect: Rect2) -> void:
 	var col_letters := ["A", "B", "C", "D", "E"]
 	for i in range(5):
 		var x := rect.position.x + rect.size.x * (float(i) + 0.5) / 5.0
-		draw_string(font, Vector2(x - 3.0, rect.position.y + 13.0), col_letters[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.25, 0.21, 0.13, 0.62))
+		draw_string(font, Vector2(x - 3.0, rect.position.y + 13.0), col_letters[i], HORIZONTAL_ALIGNMENT_LEFT, -1, MAP_COORD_FONT_SIZE, Color(0.25, 0.21, 0.13, 0.72))
 	for j in range(5):
 		var y := rect.position.y + rect.size.y * (float(j) + 0.64) / 5.0
-		draw_string(font, Vector2(rect.position.x + 4.0, y), str(j + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.25, 0.21, 0.13, 0.62))
+		draw_string(font, Vector2(rect.position.x + 4.0, y), str(j + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, MAP_COORD_FONT_SIZE, Color(0.25, 0.21, 0.13, 0.72))
 
 
 func _draw_labels(rect: Rect2) -> void:
 	var font := _font()
 	var khaki := ContractRules.side_color_for("british_commonwealth").darkened(0.34)
 	var feldgrau := ContractRules.side_color_for("german_empire").darkened(0.34)
-	draw_string(font, _to_rect(rect, 0.025, 0.29), "GERMAN LINE", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(feldgrau.r, feldgrau.g, feldgrau.b, 0.82))
-	draw_string(font, _to_rect(rect, 0.025, 0.51), "NO MAN'S LAND", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.25, 0.21, 0.13, 0.60))
-	draw_string(font, _to_rect(rect, 0.025, 0.74), "BRITISH LINE", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(khaki.r, khaki.g, khaki.b, 0.86))
-	draw_string(font, _to_rect(rect, 0.79, 0.965), "ANCRE", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.25, 0.21, 0.13, 0.58))
+	draw_string(font, _to_rect(rect, 0.025, 0.29), "GERMAN LINE", HORIZONTAL_ALIGNMENT_LEFT, -1, MAP_LABEL_FONT_SIZE, Color(feldgrau.r, feldgrau.g, feldgrau.b, 0.86))
+	draw_string(font, _to_rect(rect, 0.025, 0.51), "NO MAN'S LAND", HORIZONTAL_ALIGNMENT_LEFT, -1, MAP_LABEL_FONT_SIZE, Color(0.25, 0.21, 0.13, 0.82))
+	draw_string(font, _to_rect(rect, 0.025, 0.74), "BRITISH LINE", HORIZONTAL_ALIGNMENT_LEFT, -1, MAP_LABEL_FONT_SIZE, Color(khaki.r, khaki.g, khaki.b, 0.90))
+	draw_string(font, _to_rect(rect, 0.79, 0.965), "ANCRE", HORIZONTAL_ALIGNMENT_LEFT, -1, MAP_LABEL_FONT_SIZE, Color(0.25, 0.21, 0.13, 0.80))
 
 
 func _pin_color(pin: Dictionary, dim: bool = false) -> Color:

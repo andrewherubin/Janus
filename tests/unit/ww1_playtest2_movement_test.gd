@@ -134,3 +134,75 @@ func test_exposed_target_hit_chance_bonus() -> void:
 	var moving_exposed: float = Rules.enemy_hit_chance(rifle, 20.0, false, true, false, 1.2, true)
 	var moving_hidden: float = Rules.enemy_hit_chance(rifle, 20.0, false, true, false, 1.2, false)
 	assert_greater(moving_exposed, moving_hidden)
+
+
+func test_enemy_locomotion_smoothing_helpers() -> void:
+	# Start -> cruise -> stop profile must never jump velocity by more than the
+	# configured rate per frame, must not overshoot, and must decelerate to a
+	# clean stop (the smoothing wired into trench_mission.gd enemy advance).
+	const ACCEL := 9.0
+	const DECEL := 13.0
+	const TARGET := 2.4
+	var dt: float = 1.0 / 60.0
+	var speed: float = 0.0
+	var max_step: float = 0.0
+	var reached: bool = false
+	for i in range(240):
+		var next: float = EnemyAIRules.stride_speed_blend(speed, TARGET, dt, ACCEL)
+		max_step = maxf(max_step, next - speed)
+		assert_less_equal(next, TARGET + 1e-6, "speed must not overshoot stride target")
+		speed = next
+		if speed >= TARGET - 1e-4:
+			reached = true
+			break
+	assert_true(reached, "enemy should reach full stride speed")
+	assert_less_equal(max_step, ACCEL * dt + 1e-6, "per-frame velocity step is rate limited")
+	var stopping: float = speed
+	for i in range(240):
+		var next: float = EnemyAIRules.stride_speed_blend(stopping, 0.0, dt, DECEL)
+		assert_less_equal(stopping - next, DECEL * dt + 1e-6, "deceleration is rate limited")
+		stopping = next
+		if stopping <= 0.0:
+			break
+	assert_in_delta(stopping, 0.0, 1e-6, "enemy eases cleanly to a stop")
+	# Ground settle is rate limited in both directions (no vertical pop).
+	assert_in_delta(EnemyAIRules.settle_ground_y(2.0, 0.0, 0.1, 12.0), 0.8, 1e-6)
+	assert_in_delta(EnemyAIRules.settle_ground_y(0.0, 2.0, 0.1, 12.0), 1.2, 1e-6)
+
+
+func test_enemy_smoothing_and_idle_scan_source_contract() -> void:
+	var mission_src: String = FileAccess.get_file_as_string(MISSION_SCRIPT)
+	for token in [
+		"ENEMY_ACCEL_RATE", "ENEMY_DECEL_RATE", "ENEMY_GROUND_SETTLE_MPS",
+		"stride_speed_blend", "settle_ground_y", "enemy_lod_for_distance_hysteresis",
+		"_tint_template_materials",
+	]:
+		assert_true(mission_src.contains(token), "trench_mission enemy smoothing missing %s" % token)
+	var actor_src: String = FileAccess.get_file_as_string("res://game/src/ui/trench_enemy_actor.gd")
+	assert_true(actor_src.contains("_scan_offset_deg"), "enemy actor should keep the idle scan state")
+	assert_true(actor_src.contains("e.y += _scan_offset_deg"), "idle scan should be applied to the held weapon")
+	assert_true(actor_src.contains("_update_idle_scan"), "enemy actor should drive idle scan")
+	assert_true(actor_src.contains("_visual_rng"), "enemy actor visual kicks should use a seeded per-actor RNG")
+	assert_true(actor_src.contains("_muzzle_node"), "enemy actor should resolve the real muzzle socket")
+	assert_false(actor_src.contains("_apply_side_tint"), "per-actor material duplication removed (tint baked into templates once)")
+	var ambient_src: String = FileAccess.get_file_as_string(AMBIENT_SCRIPT)
+	for token in [
+		"AMBIENT_OVERLAY_MAX_ACTORS", "AMBIENT_OVERLAY_MAX_M", "overlay_recs",
+	]:
+		assert_true(ambient_src.contains(token), "ambient_battle missing %s" % token)
+
+
+func test_enemy_lod_hysteresis_and_visual_seed() -> void:
+	# LOD upgrades require clearing the band threshold by a margin; downgrades
+	# happen at the hard threshold so actors pacing at 15/35 m don't rebuild.
+	assert_eq(Rules.enemy_lod_for_distance_hysteresis(13.0, 1), 0)
+	assert_eq(Rules.enemy_lod_for_distance_hysteresis(14.5, 1), 1, "upgrade needs margin below 15 m")
+	assert_eq(Rules.enemy_lod_for_distance_hysteresis(15.5, 1), 1)
+	assert_eq(Rules.enemy_lod_for_distance_hysteresis(15.5, 0), 1, "downgrade at hard threshold")
+	assert_eq(Rules.enemy_lod_for_distance_hysteresis(15.0, 0), 0, "15.0 m is still LOD0")
+	assert_eq(Rules.enemy_lod_for_distance_hysteresis(33.0, 2), 1, "upgrade to LOD1 needs margin below 35 m")
+	assert_eq(Rules.enemy_lod_for_distance_hysteresis(34.5, 2), 2)
+	assert_eq(Rules.enemy_lod_for_distance_hysteresis(35.5, 1), 2, "downgrade to LOD2 at hard threshold")
+	assert_eq(Rules.enemy_lod_for_distance_hysteresis(20.0, 2), 1, "plainly inside the band upgrades")
+
+

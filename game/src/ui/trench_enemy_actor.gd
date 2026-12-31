@@ -30,19 +30,6 @@ const ROLE_PRESENTATION := {
 	"leader": {"crouch_bias": -0.06, "aim_bias": -0.12, "scan_deg": 18.0, "scan_speed": 0.45},
 	"signaller": {"crouch_bias": -0.04, "aim_bias": -0.10, "scan_deg": 14.0, "scan_speed": 0.50},
 }
-const SIDE_TINT := {
-	"british": Color(1.0, 0.99, 0.95, 1.0),
-	"british_commonwealth": Color(1.0, 0.99, 0.95, 1.0),
-	"german": Color(0.93, 0.95, 0.98, 1.0),
-	"german_empire": Color(0.93, 0.95, 0.98, 1.0),
-}
-const SIDE_ACCENT := {
-	"british": Color(0.96, 0.93, 0.84, 1.0),
-	"british_commonwealth": Color(0.96, 0.93, 0.84, 1.0),
-	"german": Color(0.86, 0.90, 0.92, 1.0),
-	"german_empire": Color(0.86, 0.90, 0.92, 1.0),
-}
-
 var faction_folder: String = "british"
 var weapon_id: String = "smle_no1_mk3"
 var role_id: String = "rifleman"
@@ -87,6 +74,8 @@ var _scan_t: float = 0.0
 var _scan_offset_deg: float = 0.0
 var _base_yaw_deg: float = 0.0
 var _presentation_active: bool = true
+var _visual_rng := RandomNumberGenerator.new()
+var _muzzle_node: Node3D
 
 
 func setup(
@@ -97,7 +86,8 @@ func setup(
 	p_templates: Dictionary,
 	p_lod: int,
 	p_role_id: String = "rifleman",
-	p_side_id: String = ""
+	p_side_id: String = "",
+	p_visual_seed: int = 0
 ) -> bool:
 	faction_folder = p_faction_folder
 	weapon_id = p_weapon_id
@@ -106,6 +96,15 @@ func setup(
 	_library = p_library
 	_grip_doc = p_grip_doc
 	_templates = p_templates
+	# Deterministic per-actor visual RNG (recoil/hit kicks): favour the explicit
+	# seed, otherwise derive from the node name so snapshots replay identically
+	# without every soldier sharing the same kick phase.
+	var seed_val: int = p_visual_seed
+	if seed_val == 0 and name != "":
+		seed_val = int(name.hash() & 0x7fffffff)
+	if seed_val == 0:
+		seed_val = 1
+	_visual_rng.seed = seed_val
 	_load_weapon_fit()
 	lod = clampi(p_lod, 0, 2)
 	return _rebuild_model()
@@ -158,29 +157,6 @@ func _set_shadow_mode(node: Node, enabled: bool) -> void:
 		_set_shadow_mode(c, enabled)
 
 
-func _apply_side_tint(node: Node) -> void:
-	var tint: Color = SIDE_TINT.get(side_id, SIDE_TINT.get(faction_folder, Color(1, 1, 1, 1))) as Color
-	var accent: Color = SIDE_ACCENT.get(side_id, SIDE_ACCENT.get(faction_folder, tint)) as Color
-	if node is MeshInstance3D:
-		var mi: MeshInstance3D = node as MeshInstance3D
-		var mesh: Mesh = mi.mesh
-		if mesh != null:
-			for s in range(mesh.get_surface_count()):
-				var mat: Material = mi.get_active_material(s)
-				if mat == null:
-					mat = mesh.surface_get_material(s)
-				if mat is BaseMaterial3D:
-					var dup: BaseMaterial3D = (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
-					var c: Color = dup.albedo_color
-					# Keep tint subtle and cohesive with overcast WW1 palette.
-					dup.albedo_color = Color(c.r * tint.r, c.g * tint.g, c.b * tint.b, c.a)
-					# Slightly soften enemy/friendly separation without fake glow.
-					dup.roughness = clampf(dup.roughness + (0.02 if accent.b > accent.r else 0.0), 0.0, 1.0)
-					mi.set_surface_override_material(s, dup)
-	for c in node.get_children():
-		_apply_side_tint(c)
-
-
 func _rebuild_model() -> bool:
 	_clear_model()
 	var key: String = "char_%s_%d" % [faction_folder, lod]
@@ -201,7 +177,6 @@ func _rebuild_model() -> bool:
 		return false
 	_chest_idx = _skel.find_bone(CHEST_BONE)
 	_set_shadow_mode(_char_root, lod <= 1)
-	_apply_side_tint(_char_root)
 	_build_weapon()
 	_build_animation()
 	_apply_facing()
@@ -245,6 +220,11 @@ func _build_weapon() -> void:
 		(sling as Node3D).visible = false
 	if lod >= 2:
 		_set_shadow_mode(_weapon_scene, false)
+	# Cache the GLB muzzle socket so tracers/muzzle flash leave the actual
+	# barrel tip instead of an arbitrary +Z/-0.62 m guess.
+	_muzzle_node = _weapon_scene.find_child("muzzle", true, false) as Node3D
+	if _muzzle_node == null:
+		_muzzle_node = _weapon_scene.find_child("Muzzle", true, false) as Node3D
 	_weapon_root.transform = _apply_chest_delta(_base_weapon_xf())
 
 
@@ -298,6 +278,7 @@ func _clear_model() -> void:
 		_char_root.queue_free()
 	_weapon_root = null
 	_weapon_scene = null
+	_muzzle_node = null
 	_char_root = null
 	_skel = null
 	_poser = null
@@ -316,7 +297,9 @@ func set_lod(new_lod: int) -> void:
 
 
 func _apply_facing() -> void:
-	rotation_degrees = Vector3(0.0, aim_yaw_deg + 180.0 + _hit_yaw_kick, 0.0)
+	# Hit yaw kick is applied to the weapon (see _base_weapon_xf), not the whole
+	# body, so a flinch reads as an upper-body jolt instead of a twitchy root turn.
+	rotation_degrees = Vector3(0.0, aim_yaw_deg + 180.0, 0.0)
 
 
 func set_facing_yaw(p_aim_yaw_deg: float) -> void:
@@ -338,12 +321,17 @@ func _base_weapon_xf() -> Transform3D:
 	var carry_pos: Vector3 = carry_def.get("origin", Vector3(0.1, 1.25, 0.18)) as Vector3
 	var aim_pos: Vector3 = aim_def.get("origin", carry_pos) as Vector3
 	var e: Vector3 = carry_e.lerp(aim_e, aim_weight)
+	# Idle scan: sweep the rifle a few degrees in the facing plane so trench
+	# defenders read as watchful instead of frozen. _update_idle_scan drives
+	# _scan_offset_deg and returns it to zero whenever moving or actively aiming.
+	e.y += _scan_offset_deg * (1.0 - 0.6 * aim_weight)
 	var pos: Vector3 = carry_pos.lerp(aim_pos, aim_weight)
 	# Readability: keep the weapon clearly shouldered when aiming, and lower it
 	# slightly while moving/suppressed so posture changes read at distance.
 	pos += Vector3(0.0, -0.018 * clampf(_speed_vis, 0.0, 4.5) * (1.0 - 0.45 * aim_weight), 0.0)
 	pos += Vector3(0.0, -0.012 * _hit_react, 0.010 * _hit_react)
 	e.x += _hit_pitch_kick
+	e.y += _hit_yaw_kick
 	return Transform3D(Basis.from_euler(Vector3(deg_to_rad(e.x), deg_to_rad(e.y), deg_to_rad(e.z))), pos)
 
 
@@ -407,6 +395,8 @@ func set_presentation(active: bool) -> void:
 
 
 func muzzle_world() -> Vector3:
+	if _muzzle_node != null and is_instance_valid(_muzzle_node):
+		return _muzzle_node.global_position
 	if _weapon_root != null and is_instance_valid(_weapon_root):
 		return _weapon_root.global_transform * Vector3(0.0, 0.01, -0.62)
 	return global_position + Vector3(0.0, 1.45, 0.0) + (-global_transform.basis.z) * 0.5
@@ -418,7 +408,7 @@ func hit_origin() -> Vector3:
 
 func kick_fire() -> void:
 	_recoil = minf(1.0, _recoil + 0.78)
-	_hit_yaw_kick = clampf(_hit_yaw_kick + randf_range(-1.2, 1.2), -10.0, 10.0)
+	_hit_yaw_kick = clampf(_hit_yaw_kick + _visual_rng.randf_range(-1.2, 1.2), -10.0, 10.0)
 	_hit_pitch_kick = minf(10.0, _hit_pitch_kick + 0.8)
 
 
@@ -427,7 +417,7 @@ func apply_hit_reaction(strength: float = 1.0, zone: String = "torso") -> void:
 		return
 	var amt: float = clampf(strength, 0.1, 2.5)
 	_hit_react = minf(1.0, _hit_react + 0.42 * amt)
-	_hit_yaw_kick = clampf(_hit_yaw_kick + randf_range(-6.5, 6.5) * amt, -10.0, 10.0)
+	_hit_yaw_kick = clampf(_hit_yaw_kick + _visual_rng.randf_range(-6.5, 6.5) * amt, -10.0, 10.0)
 	_hit_pitch_kick = minf(10.0, _hit_pitch_kick + (4.2 if zone == "head" else 2.4) * amt)
 	_recoil = minf(1.0, _recoil + 0.16 * amt)
 

@@ -24,11 +24,16 @@ EXPECTED_SOUNDS = [
     "weapon_mg_browning",
     "enemy_rifle_shot",
     "enemy_mg_shot",
+    "weapon_mg_burst",
     "reload_rifle",
     "reload_pistol",
     "reload_mg",
     "reload_shotgun",
     "bolt_cycle",
+    "bolt_cycle_2",
+    "bolt_cycle_3",
+    "grenade_pin",
+    "grenade_fuse",
     "empty_click",
     "ads_in",
     "impact_dirt",
@@ -42,6 +47,9 @@ EXPECTED_SOUNDS = [
     "footstep_dirt_3",
     "footstep_dirt_crouch",
     "footstep_dirt_sprint",
+    "footstep_duckboard_1",
+    "footstep_duckboard_2",
+    "footstep_duckboard_3",
     "jump_gear",
     "land_thud",
     "ui_hover",
@@ -64,6 +72,8 @@ EXPECTED_SOUNDS = [
     "event_artillery_2",
     "event_remote_gunfire_1",
     "event_remote_gunfire_2",
+    "event_shell_whistle_1",
+    "event_shell_whistle_2",
     "music_drone_loop",
     "music_percussion_loop",
     "music_tension_loop",
@@ -278,6 +288,93 @@ def test_committed_audio_matches_generator_and_stays_in_budget():
     assert total_bytes <= audio.BUDGET_BYTES, f"audio set exceeds budget: {total_bytes}"
     wav_names = sorted(path.name for path in audio_dir.glob("*.wav"))
     assert wav_names == sorted(f"{name}.wav" for name in EXPECTED_SOUNDS), "no stray or missing wav files in audio asset directory"
+
+
+def _zero_cross_rate(samples: list[int], sr: int = 22050) -> float:
+    crossings = sum(
+        1 for i in range(1, len(samples))
+        if (samples[i - 1] < 0) != (samples[i] < 0)
+    )
+    return crossings / (len(samples) / sr)
+
+
+def test_shell_whistle_descends_in_pitch_for_an_incoming_round():
+    assets = audio.render_audio()
+    for name in ("event_shell_whistle_1", "event_shell_whistle_2"):
+        payload, duration = assets[name]
+        _channels, _width, _rate, samples = _decode_wav(payload)
+        assert 1.5 <= duration <= 3.0, f"{name} should be a short incoming whistle"
+        # Descending Doppler whistle: pitch falls, so zero-cross rate is higher
+        # early (high pitch) than late (low pitch).
+        quarter = len(samples) // 4
+        early = _zero_cross_rate(samples[:quarter])
+        late = _zero_cross_rate(samples[2 * quarter:3 * quarter])
+        assert early > late * 1.2, f"{name} should descend in pitch"
+        rms, peak, _dc = _stats(samples)
+        assert peak >= 22000 and rms > 0.02
+        # Bounded: not a full-scale blast, quieter than a gunshot.
+        assert peak < 32000
+    assert assets["event_shell_whistle_1"][0] != assets["event_shell_whistle_2"][0]
+
+
+def test_grenade_pin_and_fuse_are_distinct_metal_foley():
+    assets = audio.render_audio()
+    pin_payload, pin_duration = assets["grenade_pin"]
+    fuse_payload, _fuse_duration = assets["grenade_fuse"]
+    assert pin_duration <= 0.5
+    assert pin_payload != fuse_payload
+    _c, _w, rate, pin = _decode_wav(pin_payload)
+    _c, _w, rate, fuse = _decode_wav(fuse_payload)
+    assert len(pin) < len(fuse), "pin/spoon release is a short click, fuse is longer"
+    # Fuse is a sustained high-band hiss/spark; pin is a short metallic transient.
+    assert _zero_cross_rate(fuse) > _zero_cross_rate(pin) * 1.2, "fuse hiss should be brighter than the pin click"
+    for name in ("grenade_pin", "grenade_fuse"):
+        _c, _w, _r, samples = _decode_wav(assets[name][0])
+        rms, peak, _dc = _stats(samples)
+        assert rms > 0.01 and peak >= 8000, f"{name} should be audible foley"
+
+
+def test_bolt_cycle_variants_are_distinct():
+    assets = audio.render_audio()
+    payloads = {
+        name: assets[name][0]
+        for name in ("bolt_cycle", "bolt_cycle_2", "bolt_cycle_3")
+    }
+    assert len(set(payloads.values())) == 3, "bolt-cycle variants should differ"
+    for name, payload in payloads.items():
+        _c, _w, _r, samples = _decode_wav(payload)
+        assert assets[name][1] <= 0.4, f"{name} is a short mechanical sequence"
+
+
+def test_duckboard_footsteps_are_distinct_from_dirt_steps():
+    assets = audio.render_audio()
+    duck_payloads = [
+        assets[f"footstep_duckboard_{i}"][0] for i in (1, 2, 3)
+    ]
+    assert len(set(duck_payloads)) == 3, "duckboard variants should differ"
+    dirt_payload = assets["footstep_dirt_1"][0]
+    for payload in duck_payloads:
+        _c, _w, _r, samples = _decode_wav(payload)
+        rms, peak, _dc = _stats(samples)
+        assert 0.01 < rms < 0.4 and peak >= 8000
+        assert assets[f"footstep_duckboard_{1}"][1] <= 0.25, "duckboard steps are short one-shots"
+        assert payload != dirt_payload, "hollow timber steps should differ from packed dirt"
+
+
+def test_mg_burst_is_longer_and_has_multiple_transients():
+    assets = audio.render_audio()
+    burst_payload, burst_duration = assets["weapon_mg_burst"]
+    single_duration = assets["weapon_mg_browning"][1]
+    assert burst_duration > single_duration * 3, "a burst should span several cyclic shots"
+    assert burst_duration <= 3.7, "burst stays within the one-shot budget"
+    _c, _w, rate, samples = _decode_wav(burst_payload)
+    # Multiple discrete onsets: count distinct amplitude peaks above half-scale.
+    threshold = 16000
+    peaks = 0
+    for i in range(1, len(samples) - 1):
+        if samples[i] > threshold and samples[i - 1] <= samples[i] and samples[i + 1] < samples[i]:
+            peaks += 1
+    assert peaks >= 5, f"MG burst should contain several discrete shots (got {peaks})"
 
 
 def test_cli_list_out_and_check(tmp_path, capsys):

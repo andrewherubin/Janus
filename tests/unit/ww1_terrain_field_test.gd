@@ -151,7 +151,7 @@ func test_committed_kit_layout_is_symmetric_and_grounded() -> void:
 	assert_eq((kit["module_counts"] as Dictionary).size(), 40)
 	var side_counts: Dictionary = kit["side_counts"] as Dictionary
 	assert_eq(int(side_counts[SIDE_BRITISH]), int(side_counts[SIDE_GERMAN]))
-	assert_eq(int(side_counts[SIDE_BRITISH]), 489)
+	assert_eq(int(side_counts[SIDE_BRITISH]), 487)
 
 	var british: Array = []
 	var german: Array = []
@@ -162,7 +162,7 @@ func test_committed_kit_layout_is_symmetric_and_grounded() -> void:
 		elif str(inst["side"]) == SIDE_GERMAN:
 			german.append(inst)
 	assert_eq(british.size(), german.size())
-	assert_eq(british.size(), 489)
+	assert_eq(british.size(), 487)
 
 	var german_index: Dictionary = {}
 	for g_variant in german:

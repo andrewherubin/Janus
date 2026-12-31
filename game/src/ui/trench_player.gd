@@ -16,6 +16,7 @@ const TimelineScript = preload("res://game/src/rules/ww1_action_timeline.gd")
 const FeelRigScript = preload("res://lookdev/feel_lab/feel_rig.gd")
 const FeelAudioScript = preload("res://lookdev/feel_lab/feel_audio.gd")
 const Rules = preload("res://game/src/rules/ww1_trench_mission_rules.gd")
+const LeanRules = preload("res://game/src/rules/ww1_lean_rules.gd")
 
 const STAND_EYE_HEIGHT := 1.60
 const CROUCH_EYE_HEIGHT := 1.15
@@ -49,6 +50,7 @@ const MOVE_SUBSTEP_M := 0.20
 const AIR_STEP_MARGIN_M := 0.06
 const LANDING_IMPACT_MIN := 2.2
 const SUPPORT_RADIUS_M := 0.24
+const LEAN_CLEAR_RADIUS_M := 0.14
 
 var field: WW1TerrainField
 var side: String = Rules.SIDE_BRITISH
@@ -79,8 +81,13 @@ var rounds_before_reload: int = 0
 var reload_in_progress: bool = false
 var yaw: float = 0.0
 var pitch: float = 0.0
+var _look_sensitivity: float = LOOK_SENSITIVITY
+var _invert_y: bool = false
+var _base_fov_deg: float = float(TimelineScript.HIP_FOV_DEG)
+var _reduced_motion: bool = false
 var crouch_blend: float = 0.0
 var crouch_blend_vel: float = 0.0
+var lean_amount: float = 0.0
 var landing_dip: float = 0.0
 var landing_dip_target: float = 0.0
 var takeoff_lift: float = 0.0
@@ -170,6 +177,7 @@ func setup(
 	reserve_ammo = Rules.weapon_reserve(weapon_id)
 	grenades_left = Rules.GRENADE_COUNT
 	movement = WW1MovementRules.state_from_options({"stance": "stand", "x": spawn_world.x, "z": spawn_world.z})
+	_load_player_settings()
 	_build_camera_stack()
 	_build_rig(p_grip_doc)
 	setup_audio(p_audio_host)
@@ -177,6 +185,28 @@ func setup(
 	_reset_weapon_state(Rules.weapon_capacity(weapon_id))
 	_initialized = true
 	return true
+
+
+func _load_player_settings() -> void:
+	if is_inside_tree():
+		var gs: Node = get_node_or_null("/root/GameState")
+		if gs != null and gs.has_method("runtime_settings"):
+			apply_settings(gs.call("runtime_settings") as Dictionary)
+
+
+## Apply persisted player settings (sensitivity, invert-Y, FOV, reduced motion).
+## Defaults preserve the exact previous behaviour when settings are unsaved.
+func apply_settings(settings: Dictionary) -> void:
+	var sens: float = clampf(float(settings.get("mouse_sensitivity", 1.0)), 0.05, 2.0)
+	_look_sensitivity = LOOK_SENSITIVITY * sens
+	_invert_y = bool(settings.get("invert_y", false))
+	_base_fov_deg = clampf(float(settings.get("fov", TimelineScript.HIP_FOV_DEG)), 65.0, 100.0)
+	_reduced_motion = bool(settings.get("reduced_motion", false))
+
+
+func _look_delta(pixels: Vector2) -> Vector2:
+	var y_sign: float = 1.0 if _invert_y else -1.0
+	return Vector2(pixels.x * _look_sensitivity, pixels.y * y_sign * _look_sensitivity)
 
 
 func _build_camera_stack() -> void:
@@ -194,7 +224,7 @@ func _build_camera_stack() -> void:
 	camera.name = "FPCamera"
 	camera.near = 0.02
 	camera.far = 620.0
-	camera.fov = float(TimelineScript.HIP_FOV_DEG)
+	camera.fov = _base_fov_deg
 	camera.current = true
 	feel_pivot.add_child(camera)
 	viewmodel_root = Node3D.new()
@@ -386,6 +416,7 @@ func teleport_to(feet: Vector3, p_yaw_deg: float) -> void:
 	_view_motion_state = ViewMotionRules.initial_state()
 	_last_view_frame = {"state": _view_motion_state, "position": Vector3.ZERO, "rotation": Vector3.ZERO}
 	crouch_blend = 0.0
+	lean_amount = 0.0
 	landing_dip = 0.0
 	landing_dip_target = 0.0
 	takeoff_lift = 0.0
@@ -450,6 +481,7 @@ func restore_from_snapshot(data: Dictionary) -> void:
 	camera_recoil_pitch_deg = float(data.get("camera_recoil_pitch_deg", 0.0))
 	camera_recoil_yaw_deg = float(data.get("camera_recoil_yaw_deg", 0.0))
 	shots_fired_total = maxi(0, int(data.get("shots_fired", 0)))
+	lean_amount = clampf(float(data.get("lean_amount", 0.0)), -1.0, 1.0)
 	rng.state = int(data.get("rng_state", rng.state))
 	teleport_to(spawn_world, spawn_yaw_deg)
 	vertical_velocity = float(data.get("vertical_velocity", 0.0))
@@ -531,6 +563,7 @@ func get_player_snapshot() -> Dictionary:
 		"side": side,
 		"shots_fired": shots_fired_total,
 		"footsteps": footsteps_triggered,
+		"lean_amount": lean_amount,
 	}
 
 
@@ -575,7 +608,22 @@ func look_at_world_point(point: Vector3) -> void:
 
 
 func eye_world() -> Vector3:
-	return position + _eye_local_offset()
+	return position + _eye_local_offset() + lean_world_offset()
+
+
+func lean_world_offset() -> Vector3:
+	## Horizontal world-space eye/weapon shift from the current lean amount.
+	if absf(lean_amount) < 1e-5:
+		return Vector3.ZERO
+	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
+	return right * LeanRules.offset_m(lean_amount)
+
+
+func is_leaning() -> bool:
+	## True while the smoothed lean amount passes the leaning threshold. This is
+	## the field the mission AI / opposing garrison should read to treat a
+	## horizontally-leaning player as (partially) exposed around cover.
+	return LeanRules.is_leaning(lean_amount)
 
 
 func _eye_height() -> float:
@@ -661,8 +709,9 @@ func _update_camera_nodes() -> void:
 	if camera_pivot == null:
 		return
 	camera_pivot.position = _eye_local_offset()
-	camera_pivot.rotation = Vector3(pitch, yaw, 0.0)
+	camera_pivot.rotation = Vector3(pitch, yaw, deg_to_rad(LeanRules.roll_deg(lean_amount)))
 	recoil_pivot.rotation = Vector3(deg_to_rad(camera_recoil_pitch_deg), deg_to_rad(camera_recoil_yaw_deg), 0.0)
+	recoil_pivot.position = Vector3(LeanRules.offset_m(lean_amount), 0.0, 0.0)
 	var vm_pos: Vector3 = Vector3.ZERO
 	var vm_rot: Vector3 = Vector3.ZERO
 	if not _last_view_frame.is_empty():
@@ -682,8 +731,11 @@ func _update_camera_nodes() -> void:
 	var fov: float = float(TimelineScript.HIP_FOV_DEG)
 	if not last_snapshot.is_empty():
 		fov = float(last_snapshot.get("fov_deg", TimelineScript.HIP_FOV_DEG))
-	# Small sprint/readiness FOV cue keeps speed/exertion readable without affecting rules.
-	fov = clampf(fov + sprint_fov_nudge, 35.0, 85.0)
+	# Scale hip/ADS FOV proportionally from the persisted FOV setting; the
+	# sprint/readiness nudge is a motion cue suppressed under reduced motion.
+	var fov_scale: float = _base_fov_deg / maxf(1.0, float(TimelineScript.HIP_FOV_DEG))
+	var nudge: float = 0.0 if _reduced_motion else sprint_fov_nudge
+	fov = clampf(fov * fov_scale + nudge, 35.0, 100.0)
 	var fov_dt: float = _last_step_dt if _last_step_dt > 0.0 else 0.016
 	camera.fov = lerpf(camera.fov, fov, clampf(1.0 - exp(-10.0 * fov_dt), 0.0, 1.0))
 
@@ -715,7 +767,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				_edge_reload = true
 			elif key == KEY_G:
 				_edge_grenade = true
-			elif key == KEY_V or key == KEY_F:
+			elif key == KEY_V:
 				_edge_melee = true
 			elif key == KEY_SPACE:
 				_edge_jump = true
@@ -728,7 +780,7 @@ func _hardware_input() -> Dictionary:
 	)
 	if move.length() > 1.0:
 		move = move.normalized()
-	var look := mouse_look_delta(_look_pixels)
+	var look := _look_delta(_look_pixels)
 	_look_pixels = Vector2.ZERO
 	var crouch_held: bool = (
 		_crouch_key_down
@@ -747,6 +799,8 @@ func _hardware_input() -> Dictionary:
 		"melee": _edge_melee,
 		"crouch_held": crouch_held,
 		"jump": _edge_jump,
+		"lean_left": Input.is_action_pressed("lean_left"),
+		"lean_right": Input.is_action_pressed("lean_right"),
 	}
 	_edge_fire = false
 	_edge_reload = false
@@ -770,6 +824,8 @@ func _normalize_input(virt: Dictionary) -> Dictionary:
 		"melee": bool(virt.get("melee", false)),
 		"crouch_held": bool(virt.get("crouch_held", virt.get("crouch_toggle", false))),
 		"jump": bool(virt.get("jump", false)),
+		"lean_left": bool(virt.get("lean_left", false)),
+		"lean_right": bool(virt.get("lean_right", false)),
 	}
 
 
@@ -1180,6 +1236,19 @@ func step(dt: float, virt_input: Dictionary = {}) -> Dictionary:
 	# ADS transition feel: slight settle when aiming in/out.
 	readiness_target *= lerpf(1.0, 0.96, clampf(absf(aim_blend_now - 0.5) * 0.15, 0.0, 0.08))
 	sprint_readiness = lerpf(sprint_readiness, readiness_target, 1.0 - exp(-6.0 * delta))
+	# Horizontal Q/E lean: a continuous -1..1 shoulder shift from the rebindable
+	# lean_left/lean_right actions, smoothed and clamped so the offset eye/
+	# muzzle never clips solid cover. Held off during ladder traversal/reload
+	# where a sideways shift would read broken, and independent of the removed
+	# vertical peek (it never raises the eye).
+	var lean_want: float = LeanRules.lean_target(
+		bool(input.get("lean_left", false)),
+		bool(input.get("lean_right", false))
+	)
+	if in_traversal or reload_in_progress:
+		lean_want = 0.0
+	lean_amount = LeanRules.blend(lean_amount, lean_want, delta)
+	lean_amount = _clamp_lean_to_clearance(lean_amount)
 	var sample: Dictionary = {
 		"active": enabled,
 		"grounded": grounded,
@@ -1637,6 +1706,8 @@ func hd_state() -> Dictionary:
 		"vertical_velocity": vertical_velocity,
 		"fall_height_last": last_fall_height,
 		"fall_damage_last": last_fall_damage,
+		"lean_amount": lean_amount,
+		"is_leaning": is_leaning(),
 	}
 
 
@@ -1654,3 +1725,32 @@ func _stand_clearance_available() -> bool:
 		0.14,
 		-1.0e18
 	))
+
+
+func _clamp_lean_to_clearance(amount: float) -> float:
+	## Clamp the desired lean so the shifted eye/muzzle stays on the clear side
+	## of solid cover (delegates to the pure WW1LeanRules sweep).
+	if absf(amount) < 1e-5 or field == null:
+		return clampf(amount, -1.0, 1.0)
+	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
+	var base := position + _eye_local_offset()
+	return LeanRules.clamp_lean(amount, base, right, _lean_probe_clear)
+
+
+func _lean_probe_clear(probe: Vector3) -> bool:
+	## True when the eye/muzzle at `probe` is not driven into solid cover. Kit
+	## colliders (sandbag parapets, crates, barrels) are swept with the same
+	## deterministic segment query the weapon hitscan uses; a steep terrain wall
+	## face rising to eye height is also treated as solid.
+	if kit_colliders != null:
+		var base: Vector3 = position + _eye_local_offset()
+		var blocked: float = float(kit_colliders.call("segment_blocked_t", base, probe, LEAN_CLEAR_RADIUS_M))
+		if blocked >= 0.0:
+			return false
+	if field != null:
+		var ang: float = field.slope_deg(probe.x, probe.z)
+		if ang > WW1TerrainField.MAX_FLOOR_ANGLE_DEG + 6.0:
+			var wall_h: float = field.ground_height(probe.x, probe.z)
+			if wall_h > probe.y - 0.6:
+				return false
+	return true

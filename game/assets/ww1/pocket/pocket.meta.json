@@ -43,7 +43,7 @@
   "max_h": 16.0,
   "actual_min_m": 1.951,
   "actual_max_m": 9.6516,
-  "mean_m": 5.9439,
+  "mean_m": 5.9407,
   "row_major": "index = iz * nx + ix; x = x_min + ix*cell; z = z_min + iz*cell"
  },
  "render_grid": {
@@ -5853,13 +5853,13 @@
  },
  "kit": {
   "file": "pocket_kit.json",
-  "instance_count": 1237,
+  "instance_count": 1233,
   "section_counts": {
    "aid_post": 36,
    "communication": 88,
    "dugouts": 8,
    "flooded_basin": 13,
-   "front_line": 302,
+   "front_line": 298,
    "graveyard": 14,
    "lone_tree": 8,
    "nml_craters": 90,
@@ -5900,9 +5900,9 @@
    "ruin_wall_low_c": 17,
    "sandbag_cluster_low_a": 63,
    "sandbag_cluster_parapet_a": 68,
-   "sandbag_cluster_parapet_b": 52,
+   "sandbag_cluster_parapet_b": 50,
    "sandbag_parados_3m": 50,
-   "sandbag_parapet_4m": 56,
+   "sandbag_parapet_4m": 54,
    "sandbag_pile_a": 6,
    "tree_branches_a": 7,
    "tree_log_fallen_a": 6,
@@ -5916,12 +5916,12 @@
    "wire_picket_screw": 96
   },
   "side_counts": {
-   "british_commonwealth": 489,
-   "german_empire": 489,
+   "british_commonwealth": 487,
+   "german_empire": 487,
    "neutral": 259
   },
-  "triangle_total_lod0": 581490,
-  "shadow_triangle_total": 269466,
+  "triangle_total_lod0": 578266,
+  "shadow_triangle_total": 266602,
   "walk_corridor": {},
   "wire_gaps": [
    {

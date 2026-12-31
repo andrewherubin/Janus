@@ -1,9 +1,22 @@
 # Change Map - Implemented Coverage
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-30
 
 Use this map to find where a feature lives and which tests must be updated when
 changing it. Status must match `docs/context/CURRENT_STATE.md`.
+
+## Overhaul Pass (2026-12-30)
+
+| Feature | Source | Primary tests |
+|---------|--------|---------------|
+| Fire-bay parapet lip lowering (data/heightfield, no vertical peek) + terrain eye/lip/LOS helpers | `tools/ww1_art/pocket_field.py`, `tools/ww1_art/build_pocket.py`, `game/assets/ww1/pocket/*`, `game/src/rules/ww1_terrain_field.gd` | `tests/unit/ww1_fire_sector_test.gd`, `ww1_terrain_field_test.gd`, `game/tests/unit/tools/test_ww1_pocket.py`, `tools/ww1_art/verify_pocket.py` |
+| Single-sweep assault objective order + trimmed pacing timers + parity fixture | `game/data/ww1/missions_ww1.json`, `game/src/rules/ww1_guidance_rules.gd`, `game/tests/parity/ww1_sector_cases.json` | `tests/unit/ww1_guidance_test.gd`, `game/tests/unit/core/test_ww1_sector.py`, `test_ww1_parity_fixtures.py`, `tools/build_ww1_parity_fixtures.py` |
+| Q/E horizontal lean (rebindable, clearance clamp, AI exposure) + Interact E->F + melee V-only | `game/src/rules/ww1_lean_rules.gd`, `game/src/ui/trench_player.gd`, `game/src/rules/audio_rules.gd` (keybinds), `project.godot` (input), `game/src/ui/settings.gd` (rebind rows), `game/src/ui/trench_mission.gd` (`get_combat_target_state`), `game/src/ui/ambient_battle.gd` (discovery), `game/src/rules/{story_copy,contextual_help,ww1_guidance_rules}.gd` copy | `tests/unit/ww1_lean_test.gd`, `audio_rules_test.gd`, `settings_accessibility_test.gd`, `onboarding_help_test.gd`, `mission_input_test.gd`, `ww1_guidance_test.gd`, `ww1_playtest3_combat_test.gd` |
+| NPC locomotion smoothing, LOD hysteresis, bounded ambient gun-grip overlay, garrison LOD1, template-baked side tint, seeded recoil/idle scan, muzzle socket | `game/src/ui/trench_mission.gd`, `game/src/ui/trench_enemy_actor.gd`, `game/src/ui/ambient_battle.gd`, `game/src/rules/ww1_trench_mission_rules.gd`, `game/src/rules/enemy_ai_rules.gd` | `tests/unit/ww1_playtest2_movement_test.gd`, `ww1_trench_mission_test.gd`, `ww1_playtest3_combat_test.gd`, `enemy_squad_ai_test.gd` |
+| Audio generator quality + 10 one-shots (62 files), sourcing verdict, saved settings applied to WW1 runtime | `tools/build_audio_assets.py`, `game/assets/audio/*`, `game/src/rules/audio_rules.gd`, `lookdev/feel_lab/feel_audio.gd`, `docs/design/AUDIO.md`, `docs/lookdev/AUDIO_SOURCING_VERDICT.md` | `game/tests/unit/tools/test_build_audio_assets.py`, `tests/unit/audio_assets_test.gd`, `lookdev/feel_lab/feel_audio` runtime tests |
+| Player settings applied (sensitivity/invert-Y/FOV/reduced motion) | `game/src/ui/trench_player.gd`, `lookdev/feel_lab/feel_audio.gd` | `tests/unit/ww1_trench_mission_test.gd`, `ww1_lean_test.gd` |
+| HUD/UI a11y, WCAG contrast, legibility floors, tab hotkeys/focus restore, quality + UI-scale settings, shadow default 2048 | `game/src/ui/{trench_mission_hud,trench_guidance_overlay,ui_theme,hub,tactical_map,settings}.gd`, `game/data/era_profiles.json`, `project.godot` | `tests/unit/{trench_hud_accessibility,ui_theme,era_theme_tokens,ww1_ui_theme,company_ui_v4,settings_quality,settings_accessibility}_test.gd` |
+| Audit findings + backlog | `docs/design/OVERHAUL_AUDIT.md` | docs |
 
 ## Playtest-3 Trench Combat/Peek/AI Fairness/Garrison (2026-12-28, branch `fix/playtest3-trench-combat`)
 

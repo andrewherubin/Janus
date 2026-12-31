@@ -36,6 +36,10 @@ const AMBIENT_DOWN_INTERVAL_MIN_S := 14.0
 const AMBIENT_DOWN_INTERVAL_MAX_S := 22.0
 const AMBIENT_DOWN_RESPAWN_MIN_S := 6.0
 const AMBIENT_DOWN_RESPAWN_MAX_S := 10.0
+# Only the nearest ambient actors run the two-handed rifle IK overlay (bounded
+# by count/distance so the layer stays cheap); farther/LOD2 actors stay weaponless.
+const AMBIENT_OVERLAY_MAX_ACTORS := 6
+const AMBIENT_OVERLAY_MAX_M := 20.0
 
 var _mission: Node = null
 var _field: WW1TerrainField = null
@@ -755,21 +759,33 @@ func _apply_actor_yaw(rec: Dictionary, actor: Node3D, yaw_deg: float) -> void:
 func _update_actor_lod(rec: Dictionary, actor: Node3D, dist: float) -> void:
 	if bool(rec.get("dead", false)):
 		return
-	if str(rec.get("side", "")) != _player_side:
-		return
-	var key1: String = "char_%s_1" % _friendly_folder
-	var key2: String = "char_%s_2" % _friendly_folder
-	if not (_templates.has(key1) and _templates.has(key2)):
-		return
+	var side: String = str(rec.get("side", ""))
+	var folder: String = str(rec.get("folder", "british"))
 	var cur: int = int(rec.get("lod", 1))
 	var desired: int = cur
-	if cur == 1 and dist > 34.0:
-		desired = 2
-	elif cur == 2 and dist < 24.0:
-		desired = 1
-	if desired != cur:
-		actor.call("set_lod", desired)
-		rec["lod"] = desired
+	if side == _player_side:
+		# Friendly cosmetic actors: LOD1 near, LOD2 far (with hysteresis).
+		if cur == 1 and dist > 34.0:
+			desired = 2
+		elif cur == 2 and dist < 24.0:
+			desired = 1
+	else:
+		# Opposing garrison: raise the nearest few to LOD1 so their two-handed
+		# rifle hold is visible when they are actually shooting at the player, and
+		# drop them back to the cheap LOD2 once they are clearly out of range.
+		if cur == 2 and dist < 16.0 and _templates.has("char_%s_1" % folder):
+			desired = 1
+		elif cur == 1 and dist > 26.0:
+			desired = 2
+	if desired == cur:
+		return
+	if not _templates.has("char_%s_%d" % [folder, desired]):
+		return
+	actor.call("set_lod", desired)
+	rec["lod"] = desired
+	# Ambient actors never cast shadows, even after a LOD raise rebuilds their
+	# model (the rebuild re-enables shadows for LOD0/1).
+	actor.call("_set_shadow_mode", actor, false)
 
 
 func _garrison_face_toward(rec: Dictionary, actor: Node3D, target_pos: Vector3, delta: float) -> void:
@@ -873,7 +889,7 @@ func _update_garrison_threat(rec: Dictionary, actor: Node3D, delta: float, tstat
 	rec["lost_player_t"] = 0.0
 	var delay: float = Rules.enemy_discovery_delay(
 		GARRISON_ENEMY_DATA, flat_dist, bool(tstate.get("crouched", false)),
-		bool(tstate.get("peeking", false)), bool(tstate.get("noisy", false))
+		bool(tstate.get("is_leaning", false)), bool(tstate.get("noisy", false))
 	)
 	var rate: float = Rules.enemy_awareness_rate(
 		true, bool(tstate.get("crouched", false)), bool(tstate.get("moving", false)),
@@ -990,6 +1006,28 @@ func _update_actors(delta: float, p_pos: Vector3, state_time: float) -> void:
 	var target_state: Dictionary = {}
 	if _mission != null and _mission.has_method("get_combat_target_state"):
 		target_state = _mission.call("get_combat_target_state") as Dictionary
+	# Nearest visible LOD0/LOD1 actors get the two-handed rifle IK overlay so
+	# their rifle is actually gripped instead of floating at the chest.
+	var overlay_list: Array = []
+	for rec_v in _actors:
+		var pr: Dictionary = rec_v as Dictionary
+		if bool(pr.get("dead", false)):
+			continue
+		if int(pr.get("lod", 2)) >= 2:
+			continue
+		var pa: Node3D = pr.get("actor", null) as Node3D
+		if pa == null or not is_instance_valid(pa):
+			continue
+		var pp: Vector3 = pr.get("pos", Vector3.ZERO) as Vector3
+		var pd: float = pp.distance_to(p_pos)
+		if pd <= AMBIENT_OVERLAY_MAX_M:
+			overlay_list.append({"dist": pd, "rec": pr})
+	overlay_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return float(a["dist"]) < float(b["dist"])
+	)
+	var overlay_recs: Dictionary = {}
+	for i in range(mini(overlay_list.size(), AMBIENT_OVERLAY_MAX_ACTORS)):
+		overlay_recs[(overlay_list[i] as Dictionary)["rec"]] = true
 	for rec_v in _actors.duplicate():
 		var rec: Dictionary = rec_v as Dictionary
 		var actor: Node3D = rec["actor"] as Node3D
@@ -1017,7 +1055,7 @@ func _update_actors(delta: float, p_pos: Vector3, state_time: float) -> void:
 				if near_player:
 					rec["vis_t"] = float(rec.get("vis_t", 0.0)) + delta
 					if float(rec["vis_t"]) >= 0.05:
-						actor.call("advance", float(rec["vis_t"]), false)
+						actor.call("advance", float(rec["vis_t"]), overlay_recs.has(rec))
 						rec["vis_t"] = 0.0
 				continue
 		if near_player:
@@ -1113,7 +1151,7 @@ func _update_actors(delta: float, p_pos: Vector3, state_time: float) -> void:
 			# Update throttling / LOD: near <=28 m 20 Hz, mid/far 10 Hz.
 			var vis_interval: float = 0.05 if dist_to_player <= 28.0 else 0.10
 			if float(rec["vis_t"]) >= vis_interval:
-				actor.call("advance", float(rec["vis_t"]), false)
+				actor.call("advance", float(rec["vis_t"]), overlay_recs.has(rec))
 				rec["vis_t"] = 0.0
 		else:
 			# Hidden combatants keep firing state cheaply; animation is suspended.

@@ -165,7 +165,7 @@ def test_pocket_kit_layout_rebuild_matches_committed() -> None:
     assert layout["schema"] == "janus-ww1-pocket-kit-v1"
     assert layout["symmetry"]["map"] == "(x, y, z) -> (-x, y, -z)"
     assert layout["instance_count"] == len(layout["instances"]) <= 8000
-    assert layout["side_counts"] == {"british_commonwealth": 489, "german_empire": 489, "neutral": 259}
+    assert layout["side_counts"] == {"british_commonwealth": 487, "german_empire": 487, "neutral": 259}
     manifest = json.loads((KIT_DIR / "manifest.json").read_text(encoding="utf-8"))
     manifest_ids = {m["id"] for m in manifest["modules"]}
     assert set(layout["module_counts"]).issubset(manifest_ids)
@@ -189,7 +189,7 @@ def test_pocket_kit_side_symmetry_and_walk_corridor() -> None:
     instances: List[Dict[str, Any]] = layout["instances"]
     british = [i for i in instances if i["side"] == "british_commonwealth"]
     german = [i for i in instances if i["side"] == "german_empire"]
-    assert len(british) == len(german) == 489
+    assert len(british) == len(german) == 487
 
     index: Dict[tuple, List[Dict[str, Any]]] = {}
     for inst in german:

@@ -247,7 +247,7 @@ func test_key_rebinding_capture_cancel_save_and_reset():
 	var interact_row := controls.get_child(4) as PanelContainer
 	var keycap_label := interact_row.find_child("KeycapLabel", true, false) as Label
 	assert_true(keycap_label.text.contains("F"))
-	assert_eq(_input_keycodes("interact"), [KEY_E], "rebinds apply only after saving")
+	assert_eq(_input_keycodes("interact"), [KEY_F], "rebinds apply only after saving")
 	assert_true(status.text.contains("not saved yet"))
 
 	settings.call("_save")
@@ -272,10 +272,10 @@ func test_key_rebinding_capture_cancel_save_and_reset():
 	settings.call("_reset_keybinds")
 	assert_true(status.text.contains("not saved yet"))
 	settings.call("_save")
-	assert_eq(_input_keycodes("interact"), [KEY_E], "reset restores the default binding after save")
+	assert_eq(_input_keycodes("interact"), [KEY_F], "reset restores the default binding after save")
 	assert_eq(_input_keycodes("crouch"), [KEY_CTRL, KEY_C])
 	var interact_key_label := interact_row.find_child("KeycapLabel", true, false) as Label
-	assert_true(interact_key_label.text.contains("E"))
+	assert_true(interact_key_label.text.contains("F"))
 	settings.free()
 
 

@@ -65,6 +65,62 @@ def _bandpass(samples: Sequence[float], low_hz: float, high_hz: float, sr: int =
     return _highpass(_lowpass(samples, high_hz, sr), low_hz, sr)
 
 
+def _biquad(samples: Sequence[float], b0: float, b1: float, b2: float, a1: float, a2: float) -> List[float]:
+    """Direct-form-II second-order filter (transposed) over a whole buffer."""
+    out: List[float] = []
+    x1 = 0.0
+    x2 = 0.0
+    y1 = 0.0
+    y2 = 0.0
+    for x in samples:
+        y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2
+        out.append(y)
+        x2 = x1
+        x1 = x
+        y2 = y1
+        y1 = y
+    return out
+
+
+def _biquad_lowpass(samples: Sequence[float], freq: float, q: float = 0.707, sr: int = SAMPLE_RATE) -> List[float]:
+    w0 = math.tau * max(1.0, freq) / sr
+    cosw = math.cos(w0)
+    alpha = math.sin(w0) / (2.0 * q)
+    a0 = 1.0 + alpha
+    b0 = ((1.0 - cosw) / 2.0) / a0
+    b1 = (1.0 - cosw) / a0
+    b2 = ((1.0 - cosw) / 2.0) / a0
+    a1 = (-2.0 * cosw) / a0
+    a2 = (1.0 - alpha) / a0
+    return _biquad(samples, b0, b1, b2, a1, a2)
+
+
+def _biquad_highpass(samples: Sequence[float], freq: float, q: float = 0.707, sr: int = SAMPLE_RATE) -> List[float]:
+    w0 = math.tau * max(1.0, freq) / sr
+    cosw = math.cos(w0)
+    alpha = math.sin(w0) / (2.0 * q)
+    a0 = 1.0 + alpha
+    b0 = ((1.0 + cosw) / 2.0) / a0
+    b1 = (-(1.0 + cosw)) / a0
+    b2 = ((1.0 + cosw) / 2.0) / a0
+    a1 = (-2.0 * cosw) / a0
+    a2 = (1.0 - alpha) / a0
+    return _biquad(samples, b0, b1, b2, a1, a2)
+
+
+def _biquad_bandpass(samples: Sequence[float], freq: float, q: float = 1.0, sr: int = SAMPLE_RATE) -> List[float]:
+    w0 = math.tau * max(1.0, freq) / sr
+    cosw = math.cos(w0)
+    alpha = math.sin(w0) / (2.0 * q)
+    a0 = 1.0 + alpha
+    b0 = alpha / a0
+    b1 = 0.0
+    b2 = (-alpha) / a0
+    a1 = (-2.0 * cosw) / a0
+    a2 = (1.0 - alpha) / a0
+    return _biquad(samples, b0, b1, b2, a1, a2)
+
+
 def _mix_into(dest: List[float], src: Sequence[float], offset: int = 0, gain: float = 1.0) -> None:
     start = max(0, offset)
     end = min(len(dest), start + len(src))
@@ -146,15 +202,22 @@ def _exp_env(n: int, decay: float, attack_s: float = 0.001, sr: int = SAMPLE_RAT
 
 
 def _loop_crossfade(samples: Sequence[float], loop_len: int, fade_len: int) -> List[float]:
-    """Fold a sequence of loop_len + fade_len samples into a seamless loop."""
+    """Fold a sequence of loop_len + fade_len samples into a seamless loop.
+
+    Uses an equal-power (sine/cosine) crossfade instead of a linear gain ramp so
+    the summed power stays roughly constant through the fold and the seam does
+    not sag below the surrounding bed level.
+    """
     if loop_len <= 0:
         return []
     fade = max(1, min(fade_len, loop_len))
     out: List[float] = []
     for i in range(loop_len):
         if i < fade:
-            blend = i / fade
-            out.append(samples[i] * blend + samples[i + loop_len] * (1.0 - blend))
+            theta = (i / fade) * (math.pi / 2.0)
+            gain_head = math.sin(theta)
+            gain_tail = math.cos(theta)
+            out.append(samples[i] * gain_head + samples[i + loop_len] * gain_tail)
         else:
             out.append(samples[i] if i < len(samples) else 0.0)
     return out
@@ -196,25 +259,45 @@ def _gunshot(
     bright_hz: float,
     body: float = 0.4,
 ) -> List[float]:
+    """Layered gunshot: sharp broadband crack -> resonant mid "chest" body ->
+    low sub-thump -> slow room/tail rolloff.
+
+    All layers are noise/resonance based (no swept tonal "boom") so the result
+    reads as a broadband pressure transient rather than a pitch-swept tone. The
+    crack uses a fast (sub-ms attack, ~15 ms) envelope and a biquad high-pass
+    for a crisp top end; the body and thump use resonant biquad bandpasses
+    centred on the weapon's spectral identity; the tail is a low-passed noise
+    bed with the slowest decay.
+    """
     n = int(duration * SAMPLE_RATE)
     out = [0.0] * n
-    raw = _noise(n, seed)
-    crack_burst = _highpass(raw, bright_hz)
-    crack_env = _exp_env(n, 55.0, 0.0004)
+
+    # 1) Crack: bright broadband transient, hard onset, very fast decay.
+    crack_band = _biquad_highpass(_noise(n, seed), max(500.0, bright_hz * 0.8))
+    crack_env = _exp_env(n, 120.0, 0.0002)
     for i in range(n):
-        out[i] += crack_burst[i] * crack_env[i] * crack * 1.35
-    boom = _pitch_env_tone(n, boom_freq * 1.8, boom_freq * 0.5, tail_decay * 2.2, curve=3.0)
-    boom_env = _exp_env(n, tail_decay * 1.1, 0.0006)
+        out[i] += crack_band[i] * crack_env[i] * crack * 1.5
+
+    # 2) Body: resonant mid-band chest weight (weapon identity band).
+    body_band = _biquad_bandpass(_noise(n, seed + 17), boom_freq, 1.4)
+    body_env = _exp_env(n, tail_decay * 2.4, 0.0015)
     for i in range(n):
-        out[i] += boom[i] * boom_env[i] * boom_gain
-    mid_raw = _lowpass(_noise(n, seed + 17), 2400.0)
-    mid_env = _exp_env(n, tail_decay * 1.6, 0.0015)
+        out[i] += body_band[i] * body_env[i] * boom_gain * body
+
+    # 3) Thump: low resonant pressure peak (noise + a whisper of damped sine).
+    thump_freq = _clamp(boom_freq * 0.55, 42.0, 160.0)
+    thump_noise = _biquad_bandpass(_noise(n, seed + 5), thump_freq, 1.1)
+    thump_tone = _tone(n, thump_freq, phase=0.3)
+    thump_env = _exp_env(n, tail_decay * 1.5, 0.0025)
     for i in range(n):
-        out[i] += mid_raw[i] * mid_env[i] * body * 1.6
-    tail_raw = _lowpass(_noise(n, seed + 31), 520.0)
-    tail_env = _exp_env(n, tail_decay * 0.65, 0.01)
+        out[i] += (thump_noise[i] * 0.8 + thump_tone[i] * 0.35) * thump_env[i] * 0.6
+
+    # 4) Tail: low-mud rumble and rolling reflections (slowest decay).
+    tail_band = _biquad_lowpass(_noise(n, seed + 31), 420.0)
+    tail_env = _exp_env(n, tail_decay * 0.6, 0.008)
     for i in range(n):
-        out[i] += tail_raw[i] * tail_env[i] * body * 0.9
+        out[i] += tail_band[i] * tail_env[i] * body * 0.9
+
     return _fade_edges(_normalize(_soft_clip(out, 1.6), 0.94), 0.0005, 0.012)
 
 
@@ -896,6 +979,138 @@ def _build_music_debrief_sting() -> List[float]:
     return _fade_edges(_normalize(_soft_clip(out, 1.1), 0.76), 0.03, 0.25)
 
 
+# ---------------------------------------------------------------------------
+# WW1 field-sound one-shots (synthesized): incoming shell whistle, grenade
+# pin/spoon + fuse foley, extra bolt-cycle variants, duckboard footsteps and a
+# short machine-gun burst. These fill gaps that have no legally committable CC0
+# period recording (Gewehr 98 / MG08 / Lewis / Chauchat model-specific shots)
+# or that are trivial local foley. All are deterministic + stdlib-only.
+# ---------------------------------------------------------------------------
+
+
+def _shell_whistle(seed: int, duration: float, f_start: float, f_end: float, peak: float) -> List[float]:
+    """Incoming-shell scream: descending pitch, rising amplitude, sharp cutoff."""
+    n = int(duration * SAMPLE_RATE)
+    out: List[float] = []
+    phase = 0.0
+    for i in range(n):
+        k = i / max(1, n - 1)
+        freq = f_start + (f_end - f_start) * k
+        phase += math.tau * freq / SAMPLE_RATE
+        warble = 1.0 + 0.06 * math.sin(phase * 0.11)
+        out.append(math.sin(phase) * warble * (k ** 1.6))
+    rush = _biquad_bandpass(_noise(n, seed + 1), (f_start + f_end) / 2.0, 0.7)
+    for i in range(n):
+        k = i / max(1, n - 1)
+        out[i] += rush[i] * (k ** 2.2) * 0.35
+    # Short fade-in (distant approach) and near-instant cutoff at impact.
+    return _fade_edges(_normalize(out, peak), 0.04, 0.012)
+
+
+def _build_event_shell_whistle_1() -> List[float]:
+    return _shell_whistle(1201, 2.4, 2600.0, 720.0, 0.72)
+
+
+def _build_event_shell_whistle_2() -> List[float]:
+    return _shell_whistle(1202, 1.9, 2100.0, 560.0, 0.68)
+
+
+def _build_grenade_pin() -> List[float]:
+    """Mills-style pin pull + spoon release: ring scrape, detent click, spring ping."""
+    n = int(0.34 * SAMPLE_RATE)
+    out = [0.0] * n
+    _mix_into(out, _scrape(1221, 0.12, 700.0, 2200.0, 0.6), 0)
+    _mix_into(out, _click(1222, 1900.0, 0.03, 0.5), int(0.10 * SAMPLE_RATE))
+    ping_n = int(0.2 * SAMPLE_RATE)
+    ping = [0.0] * ping_n
+    for ratio, gain, decay in ((1.0, 0.55, 26.0), (2.76, 0.28, 34.0), (4.83, 0.18, 42.0)):
+        partial = _tone(ping_n, 2100.0 * ratio)
+        p_env = _exp_env(ping_n, decay, 0.0008)
+        for i in range(ping_n):
+            ping[i] += partial[i] * p_env[i] * gain
+    _mix_into(out, ping, int(0.08 * SAMPLE_RATE), 0.85)
+    _mix_into(out, _clack(1223, 1300.0, 0.06, 0.4), int(0.12 * SAMPLE_RATE))
+    return _fade_edges(_normalize(out, 0.62), 0.001, 0.02)
+
+
+def _build_grenade_fuse() -> List[float]:
+    """Short fuse sputter: airy hiss with crackling spark pops."""
+    n = int(0.9 * SAMPLE_RATE)
+    rng = random.Random(1234)
+    out: List[float] = []
+    hiss = _biquad_highpass(_noise(n, 1235), 2200.0)
+    env = _exp_env(n, 2.2, 0.06)
+    out = [hiss[i] * env[i] * 0.5 for i in range(n)]
+    for _ in range(40):
+        off = rng.randrange(0, max(1, n - 60))
+        pop = _click(1236 + off % 61, freq=2400.0 + rng.random() * 2600.0, dur=0.02, gain=0.3 + rng.random() * 0.25)
+        _mix_into(out, pop, off, 0.5)
+    return _fade_edges(_normalize(out, 0.4), 0.01, 0.03)
+
+
+def _build_bolt_cycle_2() -> List[float]:
+    return _mechanical(0.32, [
+        (0.01, "clack", 700.0, 0.7, 0.0),
+        (0.07, "scrape", 840.0, 0.45, 0.13),
+        (0.20, "clack", 560.0, 0.85, 0.0),
+        (0.26, "click", 1500.0, 0.4, 0.0),
+    ])
+
+
+def _build_bolt_cycle_3() -> List[float]:
+    return _mechanical(0.28, [
+        (0.01, "clack", 580.0, 0.8, 0.0),
+        (0.06, "scrape", 700.0, 0.5, 0.11),
+        (0.17, "clack", 480.0, 0.9, 0.0),
+    ])
+
+
+def _footstep_wood(seed: int, duration: float, knock_freq: float, peak: float) -> List[float]:
+    """Hollow timber footstep (duckboard): resonant knock, wood partials, low thud, creak."""
+    n = int(duration * SAMPLE_RATE)
+    out = [0.0] * n
+    knock = _biquad_bandpass(_noise(n, seed), knock_freq, 2.2)
+    knock_env = _exp_env(n, 40.0, 0.002)
+    for i in range(n):
+        out[i] += knock[i] * knock_env[i] * 1.0
+    for ratio, gain, decay in ((1.0, 0.5, 30.0), (1.9, 0.3, 40.0), (2.9, 0.18, 52.0)):
+        partial = _tone(n, knock_freq * ratio)
+        p_env = _exp_env(n, decay, 0.0006)
+        for i in range(n):
+            out[i] += partial[i] * p_env[i] * gain
+    low = _thud(seed + 9, duration, 96.0, 40.0, 0.0, 0.6)
+    _mix_into(out, low, 0, 0.7)
+    creak = _bandpass(_noise(n, seed + 3), 400.0, 900.0)
+    creak_env = _exp_env(n, 55.0, 0.001)
+    for i in range(n):
+        out[i] += creak[i] * creak_env[i] * 0.25
+    return _fade_edges(_normalize(out, peak), 0.003, 0.015)
+
+
+def _build_footstep_duckboard_1() -> List[float]:
+    return _footstep_wood(751, 0.16, 620.0, 0.6)
+
+
+def _build_footstep_duckboard_2() -> List[float]:
+    return _footstep_wood(752, 0.15, 540.0, 0.58)
+
+
+def _build_footstep_duckboard_3() -> List[float]:
+    return _footstep_wood(753, 0.17, 700.0, 0.62)
+
+
+def _build_weapon_mg_burst() -> List[float]:
+    """Short automatic burst (~460 rpm) of discrete MG shots with a shared tail."""
+    n = int(1.2 * SAMPLE_RATE)
+    out = [0.0] * n
+    rng = random.Random(811)
+    for shot in range(8):
+        off = int(shot * 0.13 * SAMPLE_RATE + rng.random() * 0.02 * SAMPLE_RATE)
+        part = _gunshot(812 + shot, 0.26, 0.8, 150.0, 0.55, 18.0, 1500.0, body=0.3)
+        _mix_into(out, part, off, 0.9)
+    return _fade_edges(_normalize(_soft_clip(out, 1.4), 0.94), 0.003, 0.05)
+
+
 AUDIO_BUILDERS: "OrderedDict[str, Callable[[], List[float]]]" = OrderedDict(
     [
         ("weapon_rifle_m24", _build_weapon_rifle_m24),
@@ -905,11 +1120,16 @@ AUDIO_BUILDERS: "OrderedDict[str, Callable[[], List[float]]]" = OrderedDict(
         ("weapon_mg_browning", _build_weapon_mg_browning),
         ("enemy_rifle_shot", _build_enemy_rifle_shot),
         ("enemy_mg_shot", _build_enemy_mg_shot),
+        ("weapon_mg_burst", _build_weapon_mg_burst),
         ("reload_rifle", _build_reload_rifle),
         ("reload_pistol", _build_reload_pistol),
         ("reload_mg", _build_reload_mg),
         ("reload_shotgun", _build_reload_shotgun),
         ("bolt_cycle", _build_bolt_cycle),
+        ("bolt_cycle_2", _build_bolt_cycle_2),
+        ("bolt_cycle_3", _build_bolt_cycle_3),
+        ("grenade_pin", _build_grenade_pin),
+        ("grenade_fuse", _build_grenade_fuse),
         ("empty_click", _build_empty_click),
         ("ads_in", _build_ads_in),
         ("impact_dirt", _build_impact_dirt),
@@ -923,6 +1143,9 @@ AUDIO_BUILDERS: "OrderedDict[str, Callable[[], List[float]]]" = OrderedDict(
         ("footstep_dirt_3", _build_footstep_dirt_3),
         ("footstep_dirt_crouch", _build_footstep_dirt_crouch),
         ("footstep_dirt_sprint", _build_footstep_dirt_sprint),
+        ("footstep_duckboard_1", _build_footstep_duckboard_1),
+        ("footstep_duckboard_2", _build_footstep_duckboard_2),
+        ("footstep_duckboard_3", _build_footstep_duckboard_3),
         ("jump_gear", _build_jump_gear),
         ("land_thud", _build_land_thud),
         ("ui_hover", _build_ui_hover),
@@ -945,6 +1168,8 @@ AUDIO_BUILDERS: "OrderedDict[str, Callable[[], List[float]]]" = OrderedDict(
         ("event_artillery_2", _build_event_artillery_2),
         ("event_remote_gunfire_1", _build_event_remote_gunfire_1),
         ("event_remote_gunfire_2", _build_event_remote_gunfire_2),
+        ("event_shell_whistle_1", _build_event_shell_whistle_1),
+        ("event_shell_whistle_2", _build_event_shell_whistle_2),
         ("music_drone_loop", _build_music_drone_loop),
         ("music_percussion_loop", _build_music_percussion_loop),
         ("music_tension_loop", _build_music_tension_loop),

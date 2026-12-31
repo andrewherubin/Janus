@@ -33,9 +33,9 @@ func test_route_steps_and_briefing_copy_are_mission_specific() -> void:
 	var assault: Array = Guidance.route_steps("assault")
 	assert_eq(assault.size(), 6)
 	assert_true(str(assault[0]).contains("rear staging"))
-	assert_true(str(assault[1]).contains("Fire Bay I"))
-	assert_true(str(assault[2]).contains("Dugout"))
-	assert_true(str(assault[3]).contains("Traverse") and str(assault[3]).contains("Fire Bay II"))
+	assert_true(str(assault[1]).contains("Fire Bay II"))
+	assert_true(str(assault[2]).contains("Traverse"))
+	assert_true(str(assault[3]).contains("Fire Bay I") and str(assault[3]).contains("Dugout"))
 	assert_true(str(assault[4]).contains("Strongpoint"))
 	assert_true(str(assault[5]).contains("counterattack") and str(assault[5]).contains("extraction"))
 	assert_eq(str(assault[0]).substr(0, 2), "1 ", "route steps are numbered in order")
@@ -50,7 +50,7 @@ func test_route_steps_and_briefing_copy_are_mission_specific() -> void:
 	assert_true(str(defense[3]).contains("relief") and str(defense[3]).contains("extraction"))
 	var assault_summary: String = Guidance.briefing_summary("assault")
 	assert_true(assault_summary.contains("brass beacon"))
-	assert_true(assault_summary.contains("HOLD E"))
+	assert_true(assault_summary.contains("HOLD F"))
 	assert_true(assault_summary.contains("extraction"))
 	assert_true(assault_summary.contains("Fire Bay") == false, "summary stays concise; route text carries the sequence")
 	var defense_summary: String = Guidance.briefing_summary("defense")
@@ -61,7 +61,7 @@ func test_route_steps_and_briefing_copy_are_mission_specific() -> void:
 	assert_eq(Guidance.briefing_route_text("assault"), "\n".join(Guidance.route_steps("assault")))
 	assert_eq(Guidance.briefing_route_text("defense"), "\n".join(Guidance.route_steps("defense")))
 	var controls: String = Guidance.briefing_controls_text()
-	for token in ["WASD", "Shift", "LMB", "RMB", "R reload", "E interact", "Esc"]:
+	for token in ["WASD", "Shift", "LMB", "RMB", "R reload", "F interact", "Q/E lean", "Esc"]:
 		assert_true(controls.contains(token), "controls text should mention %s" % token)
 
 

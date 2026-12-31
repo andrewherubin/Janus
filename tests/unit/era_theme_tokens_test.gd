@@ -189,3 +189,11 @@ func test_theme_application_sets_shared_control_tokens() -> void:
 	assert_eq(EraThemeTokensScript.parse_hex_color("#ABCDEF"), Color("#ABCDEF"))
 	assert_eq(EraThemeTokensScript.parse_hex_color("bad", Color(0.25, 0.5, 0.75, 1.0)), Color(0.25, 0.5, 0.75, 1.0))
 	assert_eq(EraThemeTokensScript.parse_hex_color(123), Color(0.6, 0.6, 0.6, 1.0))
+
+
+func test_production_text_tokens_meet_wcag_aa_on_panel() -> void:
+	var tokens: EraThemeTokens = EraRegistryScript.from_path().theme_for("ww1")
+	var panel: Color = tokens.color("panel")
+	assert_greater_equal(UITheme.contrast_ratio(tokens.color("text"), panel), 4.5)
+	assert_greater_equal(UITheme.contrast_ratio(tokens.color("muted"), panel), 4.5)
+	assert_greater_equal(UITheme.contrast_ratio(tokens.color("dim"), panel), 4.5)

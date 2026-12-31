@@ -61,6 +61,7 @@ var _muster_empty_label: Label = null
 var _muster_hover_label: Label = null
 var _kit_toggle_btn: Button = null
 var _kit_drawer_layer: Control = null
+var _focus_restore: Control = null
 var _kit_close_btn: Button = null
 var _kit_preview_title: Label = null
 var _kit_side_btn: Button = null
@@ -208,6 +209,15 @@ func _build_ui() -> void:
 		tab_btn.pressed.connect(_switch_tab.bind(tab_id, true))
 		tab_bar.add_child(tab_btn)
 		_tab_buttons[tab_id] = tab_btn
+	var tab_hint_spacer := Control.new()
+	tab_hint_spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tab_hint_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tab_bar.add_child(tab_hint_spacer)
+	var tab_hint := UITheme.make_label("1 DEPLOY  ·  2 MERCENARIES  ·  3 LAN", 11, Color(0.66, 0.70, 0.64, 0.72), false)
+	tab_hint.name = "TabHotkeyHint"
+	tab_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tab_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tab_bar.add_child(tab_hint)
 	_pages_root = VBoxContainer.new()
 	_pages_root.name = "PagesRoot"
 	_pages_root.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -279,20 +289,20 @@ func _build_command_header() -> void:
 		["SettingsButton", "SETTINGS", "res://game/src/ui/settings.tscn"],
 		["ProfileButton", "PROFILE", "res://game/src/ui/profile.tscn"],
 	]:
-		var btn := UITheme.make_ghost_button(str(item[1]), Vector2(0.0, 24.0), Color(0.82, 0.83, 0.77, 0.78))
+		var btn := UITheme.make_ghost_button(str(item[1]), Vector2(0.0, 32.0), Color(0.82, 0.83, 0.77, 0.78))
 		btn.name = str(item[0])
-		btn.add_theme_font_size_override("font_size", 9)
+		btn.add_theme_font_size_override("font_size", 11)
 		var path := str(item[2])
 		btn.pressed.connect(func() -> void: UITheme.change_scene(self, path))
 		chip_row.add_child(btn)
-	var help_btn := UITheme.make_ghost_button("MANUAL", Vector2(0.0, 24.0), Color(0.82, 0.83, 0.77, 0.78))
+	var help_btn := UITheme.make_ghost_button("MANUAL", Vector2(0.0, 32.0), Color(0.82, 0.83, 0.77, 0.78))
 	help_btn.name = "HelpButton"
-	help_btn.add_theme_font_size_override("font_size", 9)
+	help_btn.add_theme_font_size_override("font_size", 11)
 	help_btn.pressed.connect(_open_help)
 	chip_row.add_child(help_btn)
-	var menu_btn := UITheme.make_ghost_button("MENU", Vector2(0.0, 24.0), Color(0.82, 0.83, 0.77, 0.78))
+	var menu_btn := UITheme.make_ghost_button("MENU", Vector2(0.0, 32.0), Color(0.82, 0.83, 0.77, 0.78))
 	menu_btn.name = "MenuButton"
-	menu_btn.add_theme_font_size_override("font_size", 9)
+	menu_btn.add_theme_font_size_override("font_size", 11)
 	menu_btn.pressed.connect(func() -> void: UITheme.change_scene(self, "res://game/src/ui/boot.tscn"))
 	chip_row.add_child(menu_btn)
 
@@ -384,8 +394,21 @@ func _build_kit_drawer() -> void:
 	kv.add_child(risk_label)
 
 
+func _remember_focus() -> void:
+	var vp := get_viewport()
+	if vp != null:
+		_focus_restore = vp.gui_get_focus_owner() as Control
+
+
+func _restore_focus() -> void:
+	if _focus_restore != null and is_instance_valid(_focus_restore):
+		UITheme.request_focus(_focus_restore)
+	_focus_restore = null
+
+
 func _open_kit_drawer() -> void:
 	if _kit_drawer_layer != null:
+		_remember_focus()
 		_kit_drawer_layer.visible = true
 		UITheme.request_focus(_kit_close_btn)
 
@@ -393,6 +416,7 @@ func _open_kit_drawer() -> void:
 func _close_kit_drawer() -> void:
 	if _kit_drawer_layer != null:
 		_kit_drawer_layer.visible = false
+		_restore_focus()
 
 
 func _build_ledger_modal() -> void:
@@ -468,6 +492,7 @@ func _build_ledger_modal() -> void:
 func _open_ledger_modal() -> void:
 	_ledger_modal_open = true
 	if _ledger_modal != null:
+		_remember_focus()
 		_refresh_company_lists()
 		_ledger_modal.visible = true
 		UITheme.request_focus(_ledger_modal.find_child("CloseLedgerButton", true, false) as Control)
@@ -477,6 +502,7 @@ func _close_ledger_modal() -> void:
 	_ledger_modal_open = false
 	if _ledger_modal != null:
 		_ledger_modal.visible = false
+	_restore_focus()
 
 
 func _build_retirement_modal() -> void:
@@ -1871,6 +1897,7 @@ func _open_retirement_modal(_legend_preferred: bool = false) -> void:
 	if _retire_modal_hold_veteran.has_method("cancel_hold"):
 		_retire_modal_hold_veteran.call("cancel_hold")
 		_retire_modal_hold_legend.call("cancel_hold")
+	_remember_focus()
 	_retire_modal.visible = true
 	UITheme.request_focus(_retire_modal_hold_veteran)
 
@@ -1878,6 +1905,7 @@ func _open_retirement_modal(_legend_preferred: bool = false) -> void:
 func _close_retirement_modal() -> void:
 	if _retire_modal != null:
 		_retire_modal.visible = false
+	_restore_focus()
 	if _retire_modal_hold_veteran != null and _retire_modal_hold_veteran.has_method("cancel_hold"):
 		_retire_modal_hold_veteran.call("cancel_hold")
 		_retire_modal_hold_legend.call("cancel_hold")
@@ -2970,6 +2998,25 @@ func _clear_children(node: Node) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	var modal_open := (_kit_drawer_layer != null and _kit_drawer_layer.visible) or (_ledger_modal != null and _ledger_modal.visible) or (_retire_modal != null and _retire_modal.visible)
+	if not modal_open and event is InputEventKey and (event as InputEventKey).pressed and not (event as InputEventKey).echo:
+		var key := event as InputEventKey
+		var target := -1
+		if key.keycode == KEY_1 and not key.ctrl_pressed:
+			target = 0
+		elif key.keycode == KEY_2 and not key.ctrl_pressed:
+			target = 1
+		elif key.keycode == KEY_3 and not key.ctrl_pressed:
+			target = 2
+		elif key.keycode == KEY_TAB and key.ctrl_pressed:
+			var current := int(TABS.find(_active_tab))
+			target = posmod(current + (-1 if key.shift_pressed else 1), TABS.size())
+		if target >= 0 and target < TABS.size():
+			_switch_tab(TABS[target], true)
+			var vp := get_viewport()
+			if vp != null:
+				vp.set_input_as_handled()
+			return
 	if event.is_action_pressed("ui_cancel"):
 		if _kit_drawer_layer != null and _kit_drawer_layer.visible:
 			_close_kit_drawer()
