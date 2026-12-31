@@ -106,12 +106,13 @@ stdlib only:
 
 - [ ] Build + verify both exit 0; manifest `source_state` is `clean` for a
       real release cut (build from committed tree; commit the build inputs).
-- [ ] `VERSION` is bumped for each release so the `v<version>` tag is fresh and
-      incrementing; the `release` job creates a new `v<version>` tag on merge to
-      `main` and skips publishing with a notice if that tag already exists (it
-      never overwrites a prior release). Transient GitHub API errors (e.g. an
-      intermittent HTTP 500 while publishing) are retried with backoff before
-      the job fails.
+- [ ] `VERSION` is auto-incremented by the `release` job on each merge to `main`
+      (playtest suffix bumped, bump committed back with `[skip ci]`) so the
+      `v<version>` tag is fresh and incrementing; the `release` job creates a new
+      `v<version>` tag on merge to `main` and skips publishing with a notice if a
+      concurrent merge already published it (it never overwrites a prior release).
+      Transient GitHub API errors (e.g. an intermittent HTTP 500 while publishing)
+      are retried with backoff before the job fails.
 - [ ] `dist/` artifacts are **not committed** (gitignored); publish them as
       GitHub Release assets for tag `v<version>` (filename prefix `Janus-<version>`)
       if using the verified auto-update path, or explicitly note that only the

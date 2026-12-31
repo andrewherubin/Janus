@@ -106,10 +106,11 @@ Required config files:
   `python tools/dev.py net-smoke --auto` and `--auto --mode mission` with
   isolated host/client user-data envs; a single Godot download/import is shared
   by all three (consolidated from the former `godot-tests` + `net-smoke` jobs).
-- The `release` job publishes versioned artifacts to a `v<VERSION>` tag on merge
-  to `main` and skips publishing with a notice if that tag already exists, so
-  each release still needs an incremented `VERSION` (never overwriting a prior
-  release) while an un-bumped merge no longer fails the workflow.
+- The `release` job auto-increments the playtest suffix of `VERSION` on every
+  merge to `main`, commits the bump back to `main` (`[skip ci]`), then builds
+  and publishes versioned artifacts to a fresh `v<VERSION>` tag. It never
+  overwrites a prior release: if a concurrent merge already published the tag it
+  skips publishing with a notice.
 - Local `tools/requirements.txt` pins `pytest` and `coverage` only; the
   sharded test runner and impact mapping are stdlib-only (no xdist/network
   dependency). `tools/test_impact.py` and `tools/test_shards.py` are covered by

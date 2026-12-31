@@ -203,10 +203,11 @@ playable solo and over local ENet LAN, but the following gaps are known.
   `release` job in `.github/workflows/ci.yml`), so the verified update/install
   path is available for `v<VERSION>` tags. The job retries transient GitHub API
   errors (such as an intermittent HTTP 500 while publishing) with backoff before
-  failing. Each release gets a fresh incrementing tag: if `v<VERSION>` already
-  exists the job skips publishing with a notice rather than overwriting it, so
-  `VERSION` must still be bumped per release (an un-bumped merge no longer fails
-  the workflow). Still pending: a clean-PC installer
+  failing. Each release gets a fresh incrementing tag: the `release` job
+  auto-increments the playtest suffix of `VERSION` on every merge to `main` and
+  commits the bump back (`[skip ci]`); if `v<VERSION>` already exists (a
+  concurrent merge published it) the job skips publishing with a notice rather
+  than overwriting it. Still pending: a clean-PC installer
   smoke, a full self-update + auto-relaunch smoke against an installed copy, and
   uninstaller/repair flows. If no versioned release asset is published for a
   given version, the installer/updater falls back to the unverified `main`

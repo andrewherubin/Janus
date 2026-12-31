@@ -1956,13 +1956,12 @@ anything beyond this list without adding code and passing tests.
   falls back to the main archive with a clear warning when no release artifact
   is published. Manual clean-PC/uninstall/repair smoke remains pending.
 - **Auto-release (`release` job in `.github/workflows/ci.yml`):** on merge to
-  `main` after all checks pass, builds+verifies and publishes the versioned
-  ZIP/manifest/checksums to a GitHub Release tagged `v<VERSION>`. When that tag
-  already exists (VERSION was not bumped) the job skips publishing with a notice
-  instead of failing the run, so each release still requires an incremented
-  `VERSION` (a fresh tag) and never overwrites a prior release. Transient GitHub
-  API errors (e.g. an intermittent HTTP 500 while publishing) are retried with
-  bounded backoff before the job fails.
+  `main` after all checks pass, auto-increments the playtest suffix of `VERSION`,
+  commits the bump back to `main` (`[skip ci]`), builds+verifies and publishes the
+  versioned ZIP/manifest/checksums to a GitHub Release tagged `v<VERSION>`. It never
+  overwrites a prior release: if a concurrent merge already published the tag it
+  skips publishing with a notice. Transient GitHub API errors (e.g. an intermittent
+  HTTP 500 while publishing) are retried with bounded backoff before the job fails.
 - **Local QA/diagnostics (`tools/playtest_check.py`):** stdlib-only, offline,
   no telemetry. `checks` runs verify/test/coverage/harness/release
   build+verify and (when Godot 4.8 is found or `--godot`/`GODOT_BIN` is given)

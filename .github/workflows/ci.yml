@@ -182,18 +182,76 @@ jobs:
         with:
           python-version: '3.13'
 
+      - name: Auto-increment VERSION for release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git checkout main
+
+          CURRENT="$(tr -d '[:space:]' < VERSION)"
+          case "$CURRENT" in
+            *.playtest.*)
+              BASE="${CURRENT%.playtest.*}"
+              SUFFIX="${CURRENT##*.playtest.}"
+              if [[ ! "$SUFFIX" =~ ^[0-9]+$ ]]; then
+                echo "::error::VERSION playtest suffix is not numeric: $CURRENT"
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error::VERSION $CURRENT is not in <base>.playtest.<N> form; cannot auto-increment"
+              exit 1
+              ;;
+          esac
+
+          NEXT_N=$((SUFFIX + 1))
+          NEXT="${BASE}.playtest.${NEXT_N}"
+
+          # Bump and push with rebase retry so concurrent merges never produce
+          # duplicate tags. The bump commit carries [skip ci] so it does not
+          # retrench the release job.
+          for attempt in $(seq 1 6); do
+            printf '%s\n' "$NEXT" > VERSION
+            git add VERSION
+            git commit -q -m "chore: bump VERSION to $NEXT for auto-release [skip ci]" \
+              || echo "::notice::VERSION already at $NEXT (nothing to commit)."
+            if git push origin main; then
+              break
+            fi
+            if [ "$attempt" -ge 6 ]; then
+              echo "::error::failed to push VERSION bump after retries"
+              exit 1
+            fi
+            git pull --rebase origin main
+            CURRENT="$(tr -d '[:space:]' < VERSION)"
+            if [ "$CURRENT" = "$NEXT" ]; then
+              echo "::notice::VERSION already at $NEXT after rebase; using existing tag."
+              break
+            fi
+            BASE="${CURRENT%.playtest.*}"
+            SUFFIX="${CURRENT##*.playtest.}"
+            NEXT_N=$((SUFFIX + 1))
+            NEXT="${BASE}.playtest.${NEXT_N}"
+          done
+
+          echo "VERSION=$NEXT" >> $GITHUB_ENV
+          echo "::notice::Auto-incremented VERSION $CURRENT -> $NEXT"
+
       - name: Build versioned release artifacts
-        run: python tools/build_release.py --out-dir dist
+        run: python tools/build_release.py --out-dir dist --version "${VERSION}"
 
       - name: Verify versioned release artifacts
-        run: python tools/build_release.py --out-dir dist --verify
+        run: python tools/build_release.py --out-dir dist --verify --version "${VERSION}"
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          VERSION="$(tr -d '[:space:]' < VERSION)"
           TAG="v${VERSION}"
 
           # GitHub's Releases API intermittently returns transient HTTP 5xx
@@ -231,8 +289,10 @@ jobs:
             done
           }
 
+          # VERSION is auto-incremented above, so the tag should be fresh. If a
+          # concurrent merge already published it, skip instead of overwriting.
           if gh_retry_transient gh release view "${TAG}" >/dev/null; then
-            echo "::notice::Release tag ${TAG} already exists; skipping publish. Bump VERSION before merging to main to cut a new, unique release tag (published releases are never overwritten)."
+            echo "::notice::Release tag ${TAG} already exists (concurrent merge published it); skipping publish. Published releases are never overwritten."
             exit 0
           fi
 

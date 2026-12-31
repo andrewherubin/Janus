@@ -531,17 +531,22 @@ def test_ci_runs_full_python_suite_once_under_coverage():
     assert "python tools/dev.py net-smoke --auto --mode mission" in ci
 
 
-def test_release_job_requires_a_unique_incrementing_tag():
+def test_release_job_auto_increments_version_on_main_merge():
     ci = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    # The release job must never overwrite (reuse) an existing release tag: when
-    # the tag already exists (VERSION was not bumped) it skips publishing with a
-    # notice asking for a VERSION bump so each release gets a fresh v<VERSION>
-    # without failing the workflow run.
+    # On merge to main the release job auto-increments the playtest suffix of
+    # VERSION, commits the bump back to main (with [skip ci] so it does not
+    # retrench the job), then builds/releases the fresh v<VERSION> tag. It never
+    # overwrites a prior release: if the tag already exists (concurrent merge)
+    # it skips publishing with a notice.
     assert "--clobber" not in ci
     assert "gh release view" in ci
-    assert "Bump VERSION" in ci
     assert "gh release create" in ci
-    assert "::notice::Release tag ${TAG} already exists; skipping publish" in ci
+    assert "git push origin main" in ci
+    assert "[skip ci]" in ci
+    assert '--version "${VERSION}"' in ci
+    assert "::notice::Auto-incremented VERSION" in ci
+    # Fallback for concurrent merges: existing tag is skipped, never overwritten.
+    assert "Release tag ${TAG} already exists (concurrent merge published it); skipping publish" in ci
 
 
 def test_release_job_retries_transient_github_api_failures():
