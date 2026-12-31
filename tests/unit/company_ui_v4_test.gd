@@ -603,6 +603,42 @@ func test_text_density_budgets_and_accessibility_focus_tokens() -> void:
 	hub.free()
 
 
+func test_tab_hotkeys_utility_hit_targets_and_focus_restore_hint() -> void:
+	var hub := _make_hub()
+	# Header utility buttons meet legible text + larger hit-target floors.
+	for btn_name in ["SettingsButton", "ProfileButton", "HelpButton", "MenuButton"]:
+		var btn := hub.find_child(btn_name, true, false) as Button
+		assert_is_not_null(btn)
+		assert_greater_equal(btn.custom_minimum_size.y, 32.0)
+		assert_greater_equal(btn.get_theme_font_size("font_size"), 11)
+	var hint := hub.find_child("TabHotkeyHint", true, false) as Label
+	assert_is_not_null(hint)
+	assert_true(hint.text.contains("1 DEPLOY") and hint.text.contains("3 LAN"))
+	# Number keys switch tabs and Ctrl+Tab cycles forward.
+	assert_eq(str(hub.get("_active_tab")), "deploy")
+	var ev2 := InputEventKey.new()
+	ev2.keycode = KEY_2
+	ev2.pressed = true
+	hub._unhandled_input(ev2)
+	assert_eq(str(hub.get("_active_tab")), "section")
+	var ev3 := InputEventKey.new()
+	ev3.keycode = KEY_3
+	ev3.pressed = true
+	hub._unhandled_input(ev3)
+	assert_eq(str(hub.get("_active_tab")), "lan")
+	var ctrl_tab := InputEventKey.new()
+	ctrl_tab.keycode = KEY_TAB
+	ctrl_tab.ctrl_pressed = true
+	ctrl_tab.pressed = true
+	hub._unhandled_input(ctrl_tab)
+	assert_eq(str(hub.get("_active_tab")), "deploy")
+	# Drawer close restores focus without leaving stale state (null out-of-tree).
+	hub.call("_open_kit_drawer")
+	hub.call("_close_kit_drawer")
+	assert_is_null(hub.get("_focus_restore"))
+	hub.free()
+
+
 func test_lobby_visual_muster_lineup_coverage_toggle_and_no_shared_caps() -> void:
 	GameState.hire_candidate("intake", 0)
 	GameState.hire_candidate("intake", 0)

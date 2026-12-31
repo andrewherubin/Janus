@@ -195,6 +195,9 @@ func test_side_selectable_contracts_show_badges_colours_and_trench_map_pins() ->
 	assert_has(map_labels, "BRITISH LINE")
 	assert_has(map_labels, "GERMAN LINE")
 	assert_has(map_labels, "NO MAN'S LAND")
+	# Map labels stay legible: no sub-10px map text.
+	assert_greater_equal(TacticalMap.MAP_LABEL_FONT_SIZE, 11)
+	assert_greater_equal(TacticalMap.MAP_COORD_FONT_SIZE, 10)
 	assert_greater_equal(StrategicMapRules.sector_landmarks().size(), 5)
 	hub.free()
 

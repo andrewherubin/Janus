@@ -56,7 +56,7 @@ def _state(side=BRITISH, mission_id=ASSAULT, seed=42, sector=None, mission=None)
 
 
 def _drive_assault_to_assault_phase(state):
-    state.step(50.0 + state.barrage_lift_time_seconds + 0.01)
+    state.step(40.0 + state.barrage_lift_time_seconds + 0.01)
     assert state.phase == "assault"
 
 
@@ -419,7 +419,7 @@ class TestAssaultFlowAndInteractions:
         first = state.step(0.0)
         assert [(event.time, event.name) for event in first] == [(0.0, "phase_started")]
         assert state.step(0.0) == []
-        events = state.step(50.0)
+        events = state.step(40.0)
         assert [event.name for event in events] == ["phase_changed", "zero_hour"]
         assert state.phase == "barrage"
         assert state.barrage_active is True
@@ -470,7 +470,7 @@ class TestAssaultFlowAndInteractions:
 
     def test_shell_cut_wire_opens_on_barrage_and_lift_fallback(self):
         state = _state(BRITISH, ASSAULT)
-        events = state.step(50.0 + 119.0)
+        events = state.step(40.0 + 119.0)
         assert "wire_gap_open" not in [event.name for event in events]
         events = state.step(0.1)
         opens = [event for event in events if event.name == "wire_gap_open"]
@@ -483,7 +483,7 @@ class TestAssaultFlowAndInteractions:
             if wire["id"] == "german_wire_north":
                 wire["polyline"] = [[-60, -80]]
         late = _state(BRITISH, ASSAULT, sector=sector)
-        late.step(50.0)
+        late.step(40.0)
         lift_events = late.step(140.0)
         opens = [event for event in lift_events if event.name == "wire_gap_open"]
         assert len(opens) == 1
@@ -560,8 +560,8 @@ class TestAssaultFlowAndInteractions:
         assert state.phase == "counterattack"
         warning = [event for event in consolidate_events if event.name == "counterattack_warning"]
         assert len(warning) == 1
-        assert warning[0].data == {"waves": 3, "warning_seconds": 24.0}
-        events = state.step(24.0)
+        assert warning[0].data == {"waves": 3, "warning_seconds": 18.0}
+        events = state.step(18.0)
         spawns = [event for event in events if event.name == "wave_spawned"]
         assert len(spawns) == 1
         assert spawns[0].data["index"] == 0
@@ -581,10 +581,10 @@ class TestAssaultFlowAndInteractions:
         ]
         assert wave_events == [
             (44.0, "wave_repelled", 0),
-            (74.0, "wave_spawned", 1),
-            (126.0, "wave_repelled", 1),
-            (152.0, "wave_spawned", 2),
-            (190.0, "wave_repelled", 2),
+            (68.0, "wave_spawned", 1),
+            (120.0, "wave_repelled", 1),
+            (140.0, "wave_spawned", 2),
+            (178.0, "wave_repelled", 2),
         ]
         assert state.phase == "relief"
         assert state.waves_spawned == 3
@@ -629,7 +629,7 @@ class TestAssaultFlowAndInteractions:
 
     def test_relief_remaining_decreases(self):
         state = _state(BRITISH, DEFENSE)
-        state.step(635.0)
+        state.step(611.0)
         assert state.phase == "relief"
         assert state.relief_remaining() == pytest.approx(60.0)
         state.step(10.0)
@@ -683,7 +683,7 @@ class TestAssaultFlowAndInteractions:
 
     def test_active_node_action_idle_while_wire_opens(self):
         state = _state(BRITISH, ASSAULT)
-        state.step(168.9)
+        state.step(158.9)
         target = [obj.target_id for obj in state.objectives if obj.role == "front_bay_1"][0]
         started = state.begin_node_action(target)
         assert started.ok is True
@@ -747,7 +747,7 @@ class TestDefenseFlowAndOutcomes:
         state = _state(BRITISH, DEFENSE, seed=42)
         first = state.step(0.0)
         assert [event.name for event in first] == ["phase_started"]
-        events = state.step(60.0)
+        events = state.step(48.0)
         assert state.phase == "assault"
         assert "phase_changed" in [event.name for event in events]
         assert state.barrage_active is False
@@ -756,11 +756,11 @@ class TestDefenseFlowAndOutcomes:
         state.step(90.0)
         assert state.phase == "counterattack"
         assert state.phase_elapsed == 0.0
-        warning_events = state.step(15.0)
+        warning_events = state.step(12.0)
         assert state.waves_spawned == 1
         wave_events = [event for event in warning_events if event.name == "wave_spawned"]
         assert len(wave_events) == 1
-        assert wave_events[0].time == pytest.approx(345.0)
+        assert wave_events[0].time == pytest.approx(330.0)
         assert wave_events[0].data["size"] == 6
         assert all(lane.startswith("german_") for lane in wave_events[0].data["lanes"])
         final = state.step(320.0)
@@ -889,7 +889,7 @@ class TestDefenseFlowAndOutcomes:
         mission["barrage"]["holds"] = [{"at_m": 80.0, "hold_seconds": 10.0}]
         state = _state(BRITISH, mission=mission)
         assert state.barrage_lift_time_seconds == pytest.approx(145.3333333, rel=1e-5)
-        state.step(50.0)
+        state.step(40.0)
         arrive = (80.0 - 25.0) / 1.05
         state.step(arrive + 5.0)
         assert state.barrage_line_m == pytest.approx(80.0)
@@ -1022,7 +1022,7 @@ class TestSideSymmetry:
         for side in (BRITISH, GERMAN):
             state = _state(side, ASSAULT, seed=2024)
             events = []
-            events.extend(state.step(50.0 + state.barrage_lift_time_seconds + 0.01))
+            events.extend(state.step(40.0 + state.barrage_lift_time_seconds + 0.01))
             for objective in state.objectives:
                 if objective.kind == "bomb_dugout":
                     result = state.begin_dugout_charge(objective.target_id)

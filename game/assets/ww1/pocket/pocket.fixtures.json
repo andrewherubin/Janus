@@ -1597,11 +1597,11 @@
    "x": -50.0,
    "z": 69.5,
    "kind": "lattice",
-   "height": 6.34257,
-   "terrain": 6.34272,
-   "strip": 6.34435,
-   "ground": 6.34435,
-   "slope_deg": 0.46
+   "height": 5.91196,
+   "terrain": 5.91196,
+   "strip": 5.91346,
+   "ground": 5.91346,
+   "slope_deg": 0.0
   },
   {
    "x": -31.5,
@@ -1798,10 +1798,10 @@
    "z": 90.0,
    "kind": "lattice",
    "height": 6.35416,
-   "terrain": 6.34405,
+   "terrain": 6.13032,
    "strip": null,
-   "ground": 6.34405,
-   "slope_deg": 3.381
+   "ground": 6.13032,
+   "slope_deg": 29.223
   },
   {
    "x": 79.5,
@@ -3528,7 +3528,7 @@
    "z": 84.1285,
    "kind": "anchor",
    "height": 3.67195,
-   "terrain": 3.9745,
+   "terrain": 3.94057,
    "strip": 3.70188,
    "ground": 3.70188,
    "slope_deg": 2.317
@@ -3538,7 +3538,7 @@
    "z": -84.1285,
    "kind": "anchor",
    "height": 3.67195,
-   "terrain": 3.97235,
+   "terrain": 3.9386,
    "strip": 3.70188,
    "ground": 3.70188,
    "slope_deg": 2.317
@@ -3568,7 +3568,7 @@
    "z": 72.0505,
    "kind": "anchor",
    "height": 5.55259,
-   "terrain": 5.56145,
+   "terrain": 5.55748,
    "strip": 5.58193,
    "ground": 5.58193,
    "slope_deg": 26.944
@@ -3578,7 +3578,7 @@
    "z": -72.0505,
    "kind": "anchor",
    "height": 5.55259,
-   "terrain": 5.56145,
+   "terrain": 5.55748,
    "strip": 5.58193,
    "ground": 5.58193,
    "slope_deg": 26.944
@@ -3758,7 +3758,7 @@
    "z": 88.15,
    "kind": "anchor",
    "height": 3.29917,
-   "terrain": 3.57126,
+   "terrain": 3.38275,
    "strip": 3.39337,
    "ground": 3.39337,
    "slope_deg": 11.353
@@ -3768,7 +3768,7 @@
    "z": 88.15,
    "kind": "anchor",
    "height": 3.1156,
-   "terrain": 3.37687,
+   "terrain": 3.32456,
    "strip": 3.1972,
    "ground": 3.1972,
    "slope_deg": 10.209
@@ -3818,7 +3818,7 @@
    "z": -88.15,
    "kind": "anchor",
    "height": 3.29917,
-   "terrain": 3.56477,
+   "terrain": 3.38275,
    "strip": 3.39337,
    "ground": 3.39337,
    "slope_deg": 9.318
@@ -3828,7 +3828,7 @@
    "z": -88.15,
    "kind": "anchor",
    "height": 3.1156,
-   "terrain": 3.39231,
+   "terrain": 3.33581,
    "strip": 3.1972,
    "ground": 3.1972,
    "slope_deg": 13.746

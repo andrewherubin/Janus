@@ -30,6 +30,7 @@ const FOV_MAX := 100.0
 const FOV_DEFAULT := 75.0
 const KEYBIND_ACTIONS: Array[String] = [
 	"move_forward", "move_back", "move_left", "move_right", "interact", "crouch", "sprint", "jump",
+	"lean_left", "lean_right",
 ]
 const KEYBIND_LABELS := {
 	"move_forward": "Move Forward",
@@ -40,6 +41,8 @@ const KEYBIND_LABELS := {
 	"crouch": "Crouch",
 	"sprint": "Sprint",
 	"jump": "Jump",
+	"lean_left": "Lean Left",
+	"lean_right": "Lean Right",
 }
 const MUSIC_LAYERS := {
 	"drone": "music_drone_loop",
@@ -79,16 +82,19 @@ const MUSIC_STATE_GAINS := {
 }
 const ALL_SOUNDS: Array[String] = [
 	"weapon_rifle_m24", "weapon_rifle_30cal", "weapon_shotgun_12ga", "weapon_pistol_1911",
-	"weapon_mg_browning", "enemy_rifle_shot", "enemy_mg_shot",
-	"reload_rifle", "reload_pistol", "reload_mg", "reload_shotgun", "bolt_cycle", "empty_click", "ads_in",
+	"weapon_mg_browning", "enemy_rifle_shot", "enemy_mg_shot", "weapon_mg_burst",
+	"reload_rifle", "reload_pistol", "reload_mg", "reload_shotgun", "bolt_cycle", "bolt_cycle_2", "bolt_cycle_3",
+	"grenade_pin", "grenade_fuse", "empty_click", "ads_in",
 	"impact_dirt", "impact_metal", "impact_wood", "impact_thud", "bullet_whiz_1", "bullet_whiz_2",
 	"footstep_dirt_1", "footstep_dirt_2", "footstep_dirt_3", "footstep_dirt_crouch", "footstep_dirt_sprint",
+	"footstep_duckboard_1", "footstep_duckboard_2", "footstep_duckboard_3",
 	"jump_gear", "land_thud",
 	"ui_hover", "ui_click", "ui_confirm", "ui_back", "ui_error",
 	"radio_beep", "briefing_cue", "extraction_chime", "hold_progress_chime", "wave_warning",
 	"amb_wind_loop", "amb_rain_loop", "amb_mud_loop", "amb_fire_loop", "amb_artillery_loop",
 	"amb_remote_gunfire_loop",
 	"event_artillery_1", "event_artillery_2", "event_remote_gunfire_1", "event_remote_gunfire_2",
+	"event_shell_whistle_1", "event_shell_whistle_2",
 	"music_drone_loop", "music_percussion_loop", "music_tension_loop",
 	"music_extract_sting", "music_debrief_sting",
 ]
@@ -100,11 +106,16 @@ const SOUND_OVERRIDES := {
 	"weapon_mg_browning": {"volume_db": -2.5, "max_distance": 85.0, "unit_size": 7.0, "pitch_jitter": 0.05},
 	"enemy_rifle_shot": {"volume_db": -1.0, "max_distance": 95.0, "unit_size": 9.0, "pitch_jitter": 0.04},
 	"enemy_mg_shot": {"volume_db": -2.5, "max_distance": 90.0, "unit_size": 9.0, "pitch_jitter": 0.05},
+	"weapon_mg_burst": {"volume_db": -2.5, "max_distance": 85.0, "unit_size": 7.0, "pitch_jitter": 0.05},
 	"reload_rifle": {"volume_db": -4.0, "pitch_jitter": 0.03},
 	"reload_pistol": {"volume_db": -4.0, "pitch_jitter": 0.03},
 	"reload_mg": {"volume_db": -3.0, "pitch_jitter": 0.03},
 	"reload_shotgun": {"volume_db": -4.0, "pitch_jitter": 0.03},
 	"bolt_cycle": {"volume_db": -5.0, "pitch_jitter": 0.03},
+	"bolt_cycle_2": {"volume_db": -5.0, "pitch_jitter": 0.03},
+	"bolt_cycle_3": {"volume_db": -5.0, "pitch_jitter": 0.03},
+	"grenade_pin": {"volume_db": -4.0, "max_distance": 30.0, "unit_size": 3.0, "pitch_jitter": 0.04},
+	"grenade_fuse": {"volume_db": -6.0, "max_distance": 30.0, "unit_size": 3.0, "pitch_jitter": 0.04},
 	"empty_click": {"volume_db": -2.0, "pitch_jitter": 0.02},
 	"ads_in": {"volume_db": -9.0, "pitch_jitter": 0.02},
 	"impact_dirt": {"volume_db": -3.0, "max_distance": 45.0, "unit_size": 4.0, "pitch_jitter": 0.08},
@@ -118,6 +129,9 @@ const SOUND_OVERRIDES := {
 	"footstep_dirt_3": {"volume_db": -5.0, "max_distance": 26.0, "unit_size": 2.0, "pitch_jitter": 0.07},
 	"footstep_dirt_crouch": {"volume_db": -11.0, "max_distance": 16.0, "unit_size": 1.6, "pitch_jitter": 0.06},
 	"footstep_dirt_sprint": {"volume_db": -2.0, "max_distance": 32.0, "unit_size": 2.4, "pitch_jitter": 0.07},
+	"footstep_duckboard_1": {"volume_db": -5.0, "max_distance": 26.0, "unit_size": 2.0, "pitch_jitter": 0.07},
+	"footstep_duckboard_2": {"volume_db": -5.0, "max_distance": 26.0, "unit_size": 2.0, "pitch_jitter": 0.07},
+	"footstep_duckboard_3": {"volume_db": -5.0, "max_distance": 26.0, "unit_size": 2.0, "pitch_jitter": 0.07},
 	"jump_gear": {"volume_db": -8.0, "pitch_jitter": 0.04},
 	"land_thud": {"volume_db": -1.0, "max_distance": 30.0, "unit_size": 3.0, "pitch_jitter": 0.05},
 	"ui_hover": {"bus": "UI", "volume_db": -9.0, "pitch_jitter": 0.0},
@@ -140,6 +154,8 @@ const SOUND_OVERRIDES := {
 	"event_artillery_2": {"bus": "Ambient", "volume_db": -3.0, "max_distance": 700.0, "unit_size": 40.0, "pitch_jitter": 0.04},
 	"event_remote_gunfire_1": {"bus": "Ambient", "volume_db": -6.0, "max_distance": 500.0, "unit_size": 30.0, "pitch_jitter": 0.05},
 	"event_remote_gunfire_2": {"bus": "Ambient", "volume_db": -6.0, "max_distance": 500.0, "unit_size": 30.0, "pitch_jitter": 0.05},
+	"event_shell_whistle_1": {"bus": "SFX", "volume_db": -2.0, "max_distance": 500.0, "unit_size": 30.0, "pitch_jitter": 0.02},
+	"event_shell_whistle_2": {"bus": "SFX", "volume_db": -2.0, "max_distance": 500.0, "unit_size": 30.0, "pitch_jitter": 0.02},
 	"music_drone_loop": {"bus": "Music", "loop": true, "volume_db": 0.0},
 	"music_percussion_loop": {"bus": "Music", "loop": true, "volume_db": 0.0},
 	"music_tension_loop": {"bus": "Music", "loop": true, "volume_db": 0.0},
@@ -166,6 +182,8 @@ static func default_settings() -> Dictionary:
 		"high_contrast": false,
 		"reduced_motion": false,
 		"subtitles": true,
+		"quality_preset": "high",
+		"ui_scale": "100%",
 		"keybinds": default_keybinds(),
 	}
 
@@ -192,6 +210,14 @@ static func _as_float(value: Variant, fallback: float) -> float:
 	return fallback
 
 
+static func _as_choice(value: Variant, fallback: String) -> String:
+	if typeof(value) == TYPE_STRING:
+		var text := str(value).strip_edges()
+		if text != "":
+			return text
+	return fallback
+
+
 static func normalize_settings(raw: Variant) -> Dictionary:
 	var result := default_settings()
 	var source: Dictionary = raw if typeof(raw) == TYPE_DICTIONARY else {}
@@ -215,6 +241,8 @@ static func normalize_settings(raw: Variant) -> Dictionary:
 	result["high_contrast"] = _as_bool(source.get("high_contrast", false), false)
 	result["reduced_motion"] = _as_bool(source.get("reduced_motion", false), false)
 	result["subtitles"] = _as_bool(source.get("subtitles", true), true)
+	result["quality_preset"] = _as_choice(source.get("quality_preset", "high"), "high")
+	result["ui_scale"] = _as_choice(source.get("ui_scale", "100%"), "100%")
 	result["keybinds"] = normalize_keybinds(source.get("keybinds", null))
 	return result
 
@@ -225,10 +253,12 @@ static func default_keybinds() -> Dictionary:
 		"move_back": [KEY_S],
 		"move_left": [KEY_A],
 		"move_right": [KEY_D],
-		"interact": [KEY_E],
+		"interact": [KEY_F],
 		"crouch": [KEY_CTRL, KEY_C],
 		"sprint": [KEY_SHIFT],
 		"jump": [KEY_SPACE],
+		"lean_left": [KEY_Q],
+		"lean_right": [KEY_E],
 	}
 
 

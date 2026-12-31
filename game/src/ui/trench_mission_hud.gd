@@ -32,6 +32,15 @@ const BAR_BORDER := Color(0.72, 0.66, 0.48, 0.40)
 const BAR_LOW_HEALTH: float = 0.30
 const BAR_LOW_STAMINA: float = 0.25
 
+## Deterministic pulse value for time-based HUD motion. Under the reduced-motion
+## accessibility setting the animated value freezes to its base (no flicker/bob),
+## keeping the HUD relaxed for motion-sensitive players; otherwise it oscillates
+## in `base ± amp` at `speed` rad/ms. Pure and headless-safe.
+static func motion_pulse(base: float, amp: float, speed: float, reduced: bool) -> float:
+	if reduced:
+		return base
+	return base + amp * sin(Time.get_ticks_msec() * speed)
+
 var root: Control
 var gameplay_root: Control
 var objective_panel: Panel
@@ -115,7 +124,7 @@ func _make_label(text: String, font_size: int, color: Color = FONT_COLOR, shadow
 	var l: Label = Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_color", UITheme.accessibility_text_color(color))
 	if shadow:
 		l.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.74))
 		l.add_theme_constant_override("shadow_offset_x", 1)
@@ -131,7 +140,17 @@ func _make_panel_style(bg: Color, border: Color, radius: int = 3) -> StyleBoxFla
 	sb.set_border_width_all(1)
 	sb.border_width_left = 3
 	sb.set_corner_radius_all(radius)
+	_hc_strengthen(sb)
 	return sb
+
+
+## High-contrast accessibility: brighten the panel border and thicken the accent
+## rail so card edges stay readable without the muted alpha.
+func _hc_strengthen(sb: StyleBoxFlat) -> void:
+	if sb == null or not UITheme.high_contrast_active():
+		return
+	sb.border_color = Color(sb.border_color.r, sb.border_color.g, sb.border_color.b, minf(1.0, sb.border_color.a + 0.3))
+	sb.border_width_left = maxi(sb.border_width_left, 4)
 
 
 func _build() -> void:
@@ -191,7 +210,7 @@ func _build() -> void:
 	objective_sub.clip_text = true
 	gameplay_root.add_child(objective_sub)
 
-	objective_hint = _make_label("", 13, FONT_DIM)
+	objective_hint = _make_label("", 14, FONT_DIM)
 	objective_hint.position = Vector2(32.0, 96.0)
 	objective_hint.size = Vector2(350.0, 34.0)
 	objective_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -406,6 +425,7 @@ func _build() -> void:
 	pill_style.border_color = Color(0.86, 0.76, 0.52, 0.50)
 	pill_style.set_border_width_all(1)
 	pill_style.set_corner_radius_all(4)
+	_hc_strengthen(pill_style)
 	prompt_panel.add_theme_stylebox_override("panel", pill_style)
 	prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prompt_panel.visible = false
@@ -439,6 +459,7 @@ func _build() -> void:
 	zone_style.border_color = Color(0.86, 0.76, 0.52, 0.55)
 	zone_style.set_border_width_all(1)
 	zone_style.set_corner_radius_all(3)
+	_hc_strengthen(zone_style)
 	zone_panel.add_theme_stylebox_override("panel", zone_style)
 	zone_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	zone_panel.visible = false
@@ -673,7 +694,7 @@ func show_result(data: Dictionary) -> void:
 	briefing_panel.visible = false
 	_briefing_visible = false
 	result_title.text = str(data.get("title", "MISSION COMPLETE"))
-	result_title.add_theme_color_override("font_color", Color(0.94, 0.88, 0.72, 0.97) if bool(data.get("victory", false)) else Color(0.93, 0.55, 0.42, 0.97))
+	result_title.add_theme_color_override("font_color", UITheme.accessibility_text_color(Color(0.94, 0.88, 0.72, 0.97) if bool(data.get("victory", false)) else Color(0.93, 0.55, 0.42, 0.97)))
 	result_subtitle.text = str(data.get("subtitle", ""))
 	result_reason.text = str(data.get("reason_text", ""))
 	result_stats.text = str(data.get("stats_text", ""))
@@ -700,17 +721,11 @@ func _apply_checklist(rows: Array) -> void:
 		var item: Dictionary = rows[i] as Dictionary
 		row.visible = true
 		var tone: String = str(item.get("tone", "pending"))
-		var glyph: String = "o"
-		if tone == "done":
-			glyph = "v"
-		elif tone == "active":
-			glyph = ">"
-		elif tone == "danger":
-			glyph = "!"
-		elif tone == "muted":
-			glyph = "."
-		row.text = "%s %s" % [glyph, str(item.get("text", ""))]
-		row.add_theme_color_override("font_color", _checklist_tone.get(tone, FONT_DIM) as Color)
+		# The mission already provides each row's status glyph (✓/▸/·/×/!) and a
+		# text label (— DONE / HELD / UNDER ATTACK / LOST); render it verbatim so
+		# the symbol is never doubled. Tone still colours the row for scannability.
+		row.text = str(item.get("text", ""))
+		row.add_theme_color_override("font_color", UITheme.accessibility_text_color(_checklist_tone.get(tone, FONT_DIM) as Color))
 	var list_top: float = 142.0
 	var row_h: float = 20.0
 	var y: float = list_top + float(maxi(count, 1)) * row_h
@@ -728,16 +743,16 @@ func refresh(s: Dictionary) -> void:
 	var danger: bool = bool(s.get("objective_danger", false))
 	_objective_danger = danger
 	phase_label.text = str(s.get("phase_label", ""))
-	phase_label.add_theme_color_override("font_color", FONT_DANGER if danger else FONT_DIM)
+	phase_label.add_theme_color_override("font_color", UITheme.accessibility_text_color(FONT_DANGER if danger else FONT_DIM))
 	objective_headline.text = str(s.get("objective_headline", ""))
-	objective_headline.add_theme_color_override("font_color", FONT_DANGER if danger else FONT_COLOR)
+	objective_headline.add_theme_color_override("font_color", UITheme.accessibility_text_color(FONT_DANGER if danger else FONT_COLOR))
 	objective_sub.text = str(s.get("objective_sub", ""))
-	objective_sub.add_theme_color_override("font_color", FONT_DANGER if danger else FONT_BRASS)
+	objective_sub.add_theme_color_override("font_color", UITheme.accessibility_text_color(FONT_DANGER if danger else FONT_BRASS))
 	objective_hint.text = str(s.get("objective_hint", ""))
-	objective_hint.add_theme_color_override("font_color", Color(0.92, 0.79, 0.68, 0.94) if danger else FONT_DIM)
+	objective_hint.add_theme_color_override("font_color", UITheme.accessibility_text_color(Color(0.92, 0.79, 0.68, 0.94) if danger else FONT_DIM))
 	optional_label.text = str(s.get("optional_text", ""))
 	optional_label.visible = optional_label.text != ""
-	optional_label.add_theme_color_override("font_color", FONT_DONE if bool(s.get("optional_done", false)) else Color(0.72, 0.69, 0.60, 0.82))
+	optional_label.add_theme_color_override("font_color", UITheme.accessibility_text_color(FONT_DONE if bool(s.get("optional_done", false)) else Color(0.72, 0.69, 0.60, 0.82)))
 	var rows: Array = s.get("checklist_rows", []) as Array
 	_apply_checklist(rows)
 	# Pressure styling: keep it readable but unmistakable under counterattack/defense pressure.
@@ -747,8 +762,8 @@ func refresh(s: Dictionary) -> void:
 	wave_label.text = str(s.get("wave_text", ""))
 	var wave_upper: String = wave_label.text.to_upper()
 	var wave_danger: bool = danger or ("COUNTERATTACK" in wave_upper) or ("UNDER ATTACK" in wave_upper) or ("PROBE ATTACK" in wave_upper) or ("WAVE" in wave_upper and "REPELLED" not in wave_upper and "BROKEN" not in wave_upper)
-	wave_label.add_theme_color_override("font_color", FONT_DANGER if wave_danger else FONT_BRASS)
-	clock_label.add_theme_color_override("font_color", Color(0.95, 0.90, 0.78, 0.96) if not wave_danger else Color(0.96, 0.84, 0.72, 0.96))
+	wave_label.add_theme_color_override("font_color", UITheme.accessibility_text_color(FONT_DANGER if wave_danger else FONT_BRASS))
+	clock_label.add_theme_color_override("font_color", UITheme.accessibility_text_color(Color(0.95, 0.90, 0.78, 0.96) if not wave_danger else Color(0.96, 0.84, 0.72, 0.96)))
 	var ammo_text: String = str(s.get("ammo_text", ""))
 	ammo_label.text = "# " + ammo_text if ammo_text != "" else ""
 	reserve_label.text = str(s.get("reserve_text", ""))
@@ -767,7 +782,7 @@ func refresh(s: Dictionary) -> void:
 	elif "AIM" in weapon_state_text.to_upper():
 		weapon_glyph = "@ "
 	weapon_state_label.text = weapon_glyph + weapon_state_text
-	weapon_state_label.add_theme_color_override("font_color", FONT_DANGER if ("EMPTY" in weapon_state_text.to_upper() or "RELOAD" in weapon_state_text.to_upper()) else FONT_BRASS)
+	weapon_state_label.add_theme_color_override("font_color", UITheme.accessibility_text_color(FONT_DANGER if ("EMPTY" in weapon_state_text.to_upper() or "RELOAD" in weapon_state_text.to_upper()) else FONT_BRASS))
 	var status_text: String = str(s.get("status_text", ""))
 	var status_glyph: String = ""
 	if "DOWN" in status_text.to_upper() or "BLEED" in status_text.to_upper():
@@ -781,12 +796,12 @@ func refresh(s: Dictionary) -> void:
 	elif "STAND" in status_text.to_upper():
 		status_glyph = "^ "
 	status_label.text = status_glyph + status_text
-	status_label.add_theme_color_override("font_color", FONT_DANGER if ("DOWN" in status_text.to_upper() or "BLEED" in status_text.to_upper() or "WINDED" in status_text.to_upper()) else FONT_DIM)
+	status_label.add_theme_color_override("font_color", UITheme.accessibility_text_color(FONT_DANGER if ("DOWN" in status_text.to_upper() or "BLEED" in status_text.to_upper() or "WINDED" in status_text.to_upper()) else FONT_DIM))
 	var kills: int = int(s.get("kills", -1))
 	kills_label.text = "Kills %d" % kills if kills >= 0 else ""
 	var low_ammo: bool = bool(s.get("low_ammo", false))
 	var empty_ammo: bool = bool(s.get("empty_ammo", false))
-	ammo_label.add_theme_color_override("font_color", FONT_DANGER if empty_ammo else (FONT_BRASS if low_ammo else FONT_COLOR))
+	ammo_label.add_theme_color_override("font_color", UITheme.accessibility_text_color(FONT_DANGER if empty_ammo else (FONT_BRASS if low_ammo else FONT_COLOR)))
 	health_bar.value = float(s.get("health", 100.0))
 	health_bar.max_value = maxf(1.0, float(s.get("max_health", 100.0)))
 	stamina_bar.max_value = maxf(1.0, float(s.get("max_stamina", MovementRules.MAX_STAMINA)))
@@ -796,8 +811,12 @@ func refresh(s: Dictionary) -> void:
 	var health_ratio: float = clampf(float(s.get("health", 100.0)) / maxf(1.0, float(s.get("max_health", 100.0))), 0.0, 1.0)
 	if health_ratio <= BAR_LOW_HEALTH:
 		var crit: float = clampf(1.0 - health_ratio / BAR_LOW_HEALTH, 0.0, 1.0)
-		var pulse: float = 0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.006)
-		set_bar_fill(health_fill, BAR_HEALTH_NORMAL.lerp(BAR_HEALTH_CRITICAL, crit) * pulse)
+		var crit_color: Color = BAR_HEALTH_NORMAL.lerp(BAR_HEALTH_CRITICAL, crit)
+		if UITheme.reduced_motion_active():
+			# Keep the critical fill colour constant; no per-frame flicker.
+			set_bar_fill(health_fill, crit_color)
+		else:
+			set_bar_fill(health_fill, crit_color * motion_pulse(0.85, 0.15, 0.006, false))
 	else:
 		set_bar_fill(health_fill, BAR_HEALTH_NORMAL)
 	var stamina_ratio: float = clampf(float(s.get("stamina", MovementRules.MAX_STAMINA)) / maxf(1.0, float(s.get("max_stamina", MovementRules.MAX_STAMINA))), 0.0, 1.0)
@@ -824,7 +843,7 @@ func refresh(s: Dictionary) -> void:
 	_zone_danger = 1.0 if bool(s.get("zone_danger", false)) else 0.0
 	if z_txt != "":
 		zone_label.text = _format_zone_label(z_txt, bool(s.get("zone_danger", false)), z_inside)
-	zone_label.add_theme_color_override("font_color", FONT_DANGER if bool(s.get("zone_danger", false)) else (Color(0.86, 0.92, 0.72, 0.96) if z_inside else FONT_BRASS))
+	zone_label.add_theme_color_override("font_color", UITheme.accessibility_text_color(FONT_DANGER if bool(s.get("zone_danger", false)) else (Color(0.86, 0.92, 0.72, 0.96) if z_inside else FONT_BRASS)))
 	_low_health = clampf(1.0 - float(s.get("health", 100.0)) / maxf(1.0, float(s.get("max_health", 100.0))) * 2.2, 0.0, 1.0)
 	if bool(s.get("downed", false)):
 		_low_health = 1.0
@@ -854,8 +873,9 @@ func advance(dt: float) -> void:
 		if i < damage_dir_markers.size():
 			damage_dir_markers[i].modulate.a = clampf(float(_damage_dir_t[i]), 0.0, 1.0)
 	_zone_blend = move_toward(_zone_blend, _zone_target, delta * 5.0)
-	var zone_pulse: float = 0.78 + 0.22 * sin(Time.get_ticks_msec() * 0.003)
-	var low_pulse: float = _low_health * (0.85 + 0.15 * sin(Time.get_ticks_msec() * 0.006))
+	var reduced: bool = UITheme.reduced_motion_active()
+	var zone_pulse: float = motion_pulse(0.78, 0.22, 0.003, reduced)
+	var low_pulse: float = _low_health * motion_pulse(0.85, 0.15, 0.006, reduced)
 	vignette_mat.set_shader_parameter("damage", clampf(_damage_flash, 0.0, 1.0))
 	vignette_mat.set_shader_parameter("low_health", clampf(low_pulse, 0.0, 1.0))
 	vignette_mat.set_shader_parameter("zone_alpha", _zone_blend * zone_pulse)
@@ -863,7 +883,7 @@ func advance(dt: float) -> void:
 	zone_panel.visible = _zone_blend > 0.02 and zone_label.text != ""
 	zone_panel.modulate.a = _zone_blend
 	if downed_label.visible:
-		downed_label.modulate.a = 0.72 + 0.28 * sin(Time.get_ticks_msec() * 0.005)
+		downed_label.modulate.a = motion_pulse(0.72, 0.28, 0.005, reduced)
 	guide_overlay.call("advance", delta)
 	if _briefing_visible:
 		_briefing_timer -= delta

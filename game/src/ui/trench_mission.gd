@@ -45,6 +45,12 @@ const ENEMY_SUPPRESSION_TIME_S := 2.2
 const ENEMY_SUPPRESSION_RADIUS_M := 4.5
 const GARRISON_SUPPRESSION_TIME_S := 2.4
 const GARRISON_SUPPRESSION_RADIUS_M := 5.5
+# Enemy locomotion smoothing: accelerate/decelerate toward the target stride
+# speed and settle onto ground height instead of snapping velocity/position, so
+# advancing soldiers start, turn and stop without foot-slide or jerky pops.
+const ENEMY_ACCEL_RATE := 9.0
+const ENEMY_DECEL_RATE := 13.0
+const ENEMY_GROUND_SETTLE_MPS := 12.0
 const SIDE_ALIASES := {
 	"british": Rules.SIDE_BRITISH,
 	"british_commonwealth": Rules.SIDE_BRITISH,
@@ -638,6 +644,9 @@ func _setup_ambient_battle() -> void:
 		var folder: String = str(Rules.FACTION_FOLDER[side_v])
 		_ensure_template("char_%s_2" % folder)
 	_ensure_template("char_%s_1" % str(Rules.FACTION_FOLDER[player_side]))
+	# The opposing garrison raises to LOD1 when near the player (two-hand rifle
+	# hold + readable silhouette), so its LOD1 template must be available too.
+	_ensure_template("char_%s_1" % str(Rules.FACTION_FOLDER[enemy_side]))
 	_ensure_template("weapon_smle_no1_mk3")
 	_ensure_template("weapon_gewehr_98")
 	var node: Node3D = AMBIENT_SCRIPT.new() as Node3D
@@ -689,6 +698,10 @@ func _ensure_template(key: String) -> bool:
 	if scene == null:
 		return false
 	_tone_template_materials(scene)
+	if key.begins_with("char_"):
+		var tint_parts: PackedStringArray = key.split("_")
+		if tint_parts.size() >= 2:
+			_tint_template_materials(scene, String(tint_parts[1]))
 	templates[key] = scene
 	_templates_loaded.append(key)
 	return true
@@ -726,6 +739,37 @@ func _tone_template_materials(root: Node) -> void:
 					dup_o.rim_enabled = false
 					dup_o.albedo_color = dup_o.albedo_color.darkened(0.14)
 					mi.mesh.surface_set_material(s, dup_o)
+
+
+func _tint_template_materials(root: Node, folder: String) -> void:
+	# Bake the faction-wide warm/cool side tint into the shared character
+	# template once (instead of duplicating a unique material per actor), so
+	# British and German soldiers read as distinct sides without per-enemy
+	# material churn or soft glow.
+	var tint: Color = Color(1.0, 0.99, 0.95, 1.0)
+	var accent: Color = Color(0.96, 0.93, 0.84, 1.0)
+	if folder == "german":
+		tint = Color(0.93, 0.95, 0.98, 1.0)
+		accent = Color(0.86, 0.90, 0.92, 1.0)
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back() as Node
+		for c in n.get_children():
+			stack.append(c)
+		if n is MeshInstance3D:
+			var mi: MeshInstance3D = n as MeshInstance3D
+			if mi.mesh == null:
+				continue
+			for s in range(mi.mesh.get_surface_count()):
+				var mat: Material = mi.get_active_material(s)
+				if mat == null:
+					mat = mi.mesh.surface_get_material(s)
+				if mat is BaseMaterial3D:
+					var dup: BaseMaterial3D = (mat as BaseMaterial3D).duplicate() as BaseMaterial3D
+					var c: Color = dup.albedo_color
+					dup.albedo_color = Color(c.r * tint.r, c.g * tint.g, c.b * tint.b, c.a)
+					dup.roughness = clampf(dup.roughness + (0.02 if accent.b > accent.r else 0.0), 0.0, 1.0)
+					mi.mesh.surface_set_material(s, dup)
 
 
 func _build_anchor_tables() -> void:
@@ -2047,14 +2091,14 @@ func _update_interaction(delta: float) -> void:
 			break
 		if not in_range:
 			if kind == "bomb_dugout":
-				prompt = "MOVE TO THE DUGOUT — HOLD E TO PLANT CHARGE"
+				prompt = "MOVE TO THE DUGOUT — HOLD F TO PLANT CHARGE"
 			elif kind == "capture_strongpoint":
-				prompt = "MOVE INTO THE RING — HOLD E TO CAPTURE"
+				prompt = "MOVE INTO THE RING — HOLD F TO CAPTURE"
 			else:
-				prompt = "MOVE INTO THE RING — HOLD E TO CLEAR"
+				prompt = "MOVE INTO THE RING — HOLD F TO CLEAR"
 			break
 		if kind == "bomb_dugout":
-			prompt = "HOLD E — PLANT CHARGE AT DUGOUT"
+			prompt = "HOLD F — PLANT CHARGE AT DUGOUT"
 			if e_held:
 				if str(state.active_action_kind()) != "dugout_charge":
 					var res_d: Dictionary = state.begin_dugout_charge(target_id)
@@ -2068,7 +2112,7 @@ func _update_interaction(delta: float) -> void:
 				_cancel_active_if_released(true)
 		else:
 			var verb2: String = "CLEAR & CAPTURE" if kind == "capture_strongpoint" else "CLEAR"
-			prompt = "HOLD E — %s %s" % [verb2, role_name]
+			prompt = "HOLD F — %s %s" % [verb2, role_name]
 			if e_held:
 				var res_n: Dictionary = state.begin_node_action(target_id)
 				if not bool(res_n.get("ok", false)):
@@ -2116,7 +2160,7 @@ func _update_interaction(delta: float) -> void:
 				if not allowed_phase:
 					prompt = "WIRE — WAIT FOR ZERO HOUR (%s)" % _format_time(_phase_remaining(state))
 				else:
-					prompt = "HOLD E — CUT WIRE"
+					prompt = "HOLD F — CUT WIRE"
 					if e_held:
 						var res_w: Dictionary = state.begin_wire_cut(best_wire_id)
 						if not bool(res_w.get("ok", false)):
@@ -2684,6 +2728,8 @@ func get_combat_target_state() -> Dictionary:
 		"moving": player.last_moved_distance > 0.0005,
 		"sprinting": bool(player.movement.sprinting),
 		"noisy": _player_gunfire_alert_t > 0.0,
+		"lean_amount": float(player.get("lean_amount")),
+		"is_leaning": bool(player.call("is_leaning")) if player.has_method("is_leaning") else false,
 		"health": float(player.vitals.health),
 	}
 
@@ -3053,6 +3099,7 @@ func _update_enemies(delta: float) -> void:
 		var speed_base: float = Rules.enemy_speed(data)
 		var target_pos: Vector3 = pos
 		var crouch_target: float = clampf(float(rec.get("crouch", 0.0)), 0.0, 1.0)
+		var cur_speed: float = maxf(0.0, float(rec.get("move_speed", 0.0)))
 		if group == "defender":
 			desired_yaw = float(rec["home_yaw"])
 			if not bool(rec.get("alert", false)) and not discovered_now:
@@ -3120,7 +3167,13 @@ func _update_enemies(delta: float) -> void:
 						sep += od / ol * (1.8 - ol)
 				dir2 = (dir2 + sep * 0.6).normalized()
 				desired_yaw = rad_to_deg(atan2(-dir2.x, -dir2.y))
-				var step_len: float = step_speed * delta
+				# Ramp toward the stride speed instead of snapping to it so
+				# acceleration and stops are smooth (no foot-slide/jerk).
+				var speed_now: float = EnemyAIRules.stride_speed_blend(
+					cur_speed, step_speed, delta,
+					ENEMY_ACCEL_RATE if step_speed > cur_speed else ENEMY_DECEL_RATE
+				)
+				var step_len: float = speed_now * delta
 				var nx: float = clampf(pos.x + dir2.x * step_len, Rules.ARENA_MIN_X, Rules.ARENA_MAX_X)
 				var nz: float = clampf(pos.z + dir2.y * step_len, Rules.ARENA_MIN_Z, Rules.ARENA_MAX_Z)
 				var ng: float = field.ground_height(nx, nz)
@@ -3133,12 +3186,12 @@ func _update_enemies(delta: float) -> void:
 					if los and flat_dist <= 60.0:
 						aiming = true
 				elif ng - pos.y <= 0.75:
-					move_speed_target = step_speed
+					move_speed_target = speed_now
 					if enemy_exposed:
 						crouch_target = 0.55
 					pos.x = nx
 					pos.z = nz
-					pos.y = ng
+					pos.y = EnemyAIRules.settle_ground_y(pos.y, ng, delta, ENEMY_GROUND_SETTLE_MPS)
 					if entering_open:
 						exposed_runners += 1
 					elif enemy_exposed and next_cover >= ENEMY_EXPOSED_COVER_MAX:
@@ -3227,11 +3280,17 @@ func _update_enemies(delta: float) -> void:
 		var diff: float = wrapf(desired_yaw - cur_yaw, -180.0, 180.0)
 		var new_yaw: float = cur_yaw + clampf(diff, -turn_speed * delta, turn_speed * delta)
 		rec["aim_yaw"] = fposmod(new_yaw, 360.0)
-		rec["move_speed"] = move_speed_target
+		# When not advancing (stopping to fight, waiting in cover, suppressed)
+		# ease the recorded speed to zero so the walk cycle winds down naturally
+		# instead of cutting mid-stride.
+		if move_speed_target > 0.0:
+			rec["move_speed"] = move_speed_target
+		else:
+			rec["move_speed"] = EnemyAIRules.stride_speed_blend(cur_speed, 0.0, delta, ENEMY_DECEL_RATE)
 		if actor != null and is_instance_valid(actor):
 			actor.rotation.y = deg_to_rad(float(rec["aim_yaw"]) + 180.0)
 			actor.call("set_facing_yaw", float(rec["aim_yaw"]))
-			var want_lod: int = Rules.enemy_lod_for_distance(dist)
+			var want_lod: int = Rules.enemy_lod_for_distance_hysteresis(dist, int(actor.get("lod")))
 			var faction_folder: String = str(Rules.FACTION_FOLDER[str(rec["side"])])
 			if int(actor.get("lod")) != want_lod and templates.has("char_%s_%d" % [faction_folder, want_lod]):
 				actor.call("set_lod", want_lod)
@@ -3521,11 +3580,11 @@ func _objective_action_hint(entry: Dictionary) -> String:
 	var kind: String = str(entry.get("kind", ""))
 	match kind:
 		"bomb_dugout":
-			return "Clear defenders, then HOLD E at the dugout to plant a charge. Stand clear of the blast."
+			return "Clear defenders, then HOLD F at the dugout to plant a charge. Stand clear of the blast."
 		"capture_strongpoint":
-			return "Clear defenders, then HOLD E to capture. Hold it against the counterattack until relief."
+			return "Clear defenders, then HOLD F to capture. Hold it against the counterattack until relief."
 		"clear_node":
-			return "Clear defenders, then HOLD E inside the ring to clear this position."
+			return "Clear defenders, then HOLD F inside the ring to clear this position."
 		"hold_node":
 			return "Keep attackers out of the ring — they breach a point in 3 s."
 	return "Follow the brass beacon to the objective."
@@ -3628,7 +3687,7 @@ func _optional_wire_text() -> String:
 	if not state.wire_states.has(wid):
 		return ""
 	if str(state.wire_states[wid]) == "intact":
-		return "OPTIONAL · Cut the south wire (HOLD E) to open a second lane"
+		return "OPTIONAL · Cut the south wire (HOLD F) to open a second lane"
 	return ""
 
 
@@ -3757,7 +3816,7 @@ func _compute_guidance() -> Dictionary:
 			elif phase_name == "barrage":
 				sub = "WAIT FOR BARRAGE TO LIFT  ·  %s" % Guidance.format_distance(active_dist)
 			elif active_dist <= radius_a + 0.8:
-				sub = "AT %s  ·  HOLD E" % _role_label(str(entry["role"])).to_upper()
+				sub = "AT %s  ·  HOLD F" % _role_label(str(entry["role"])).to_upper()
 				danger = blockers_a > 0
 				if blockers_a > 0:
 					sub = "CLEAR THE DEFENDERS  ·  %d LEFT" % blockers_a

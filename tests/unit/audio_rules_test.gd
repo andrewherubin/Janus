@@ -173,10 +173,12 @@ func test_keybind_defaults_apply_to_input_map_and_validate_overrides():
 		"move_back": [KEY_S],
 		"move_left": [KEY_A],
 		"move_right": [KEY_D],
-		"interact": [KEY_E],
+		"interact": [KEY_F],
 		"crouch": [KEY_V, KEY_X],
 		"sprint": [KEY_SHIFT],
 		"jump": [KEY_SPACE],
+		"lean_left": [KEY_Q],
+		"lean_right": [KEY_E],
 	})
 	var invalid := AudioRules.normalize_keybinds({"move_forward": [0, -4], "jump": "oops", "bogus": [KEY_Q]})
 	assert_eq(int((invalid["move_forward"] as Array)[0]), KEY_W, "invalid keycodes fall back to default")

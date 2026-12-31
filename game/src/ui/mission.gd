@@ -8574,25 +8574,25 @@ func _objective_marker_color(kind: String) -> Color:
 func _objective_action_text(kind: String, meta: Dictionary) -> String:
 	match kind:
 		"capture":
-			return "Hold E to seize"
+			return "Hold F to seize"
 		"secure":
-			return "Hold E to secure"
+			return "Hold F to secure"
 		"clear":
-			return "Clear defenders, hold E to confirm"
+			return "Clear defenders, hold F to confirm"
 		"destroy":
-			return "Hold E to plant charge"
+			return "Hold F to plant charge"
 		"recon":
-			return "Hold E to signal report"
+			return "Hold F to signal report"
 		"retrieve":
-			return "Hold E to recover intel"
+			return "Hold F to recover intel"
 		"defend", "hold":
 			return "Hold position for %ds" % int(round(float(meta.get("duration_seconds", 8.0))))
 		"eliminate":
 			return "Clear enemies"
 		"extract":
-			return "Hold E to extract"
+			return "Hold F to extract"
 		_:
-			return "Hold E"
+			return "Hold F"
 
 
 func _populate_destroy_objective_props(prop_root: Node3D, prop: String) -> void:
@@ -9405,7 +9405,7 @@ func _open_pause_menu() -> void:
 	vbox.add_child(hint)
 
 	var controls_hint := UITheme.make_label(
-		"WASD move | RMB aim | LMB fire | R reload | Hold E interact/extract | Esc pause",
+		"WASD move | RMB aim | LMB fire | R reload | Hold F interact/extract | Esc pause",
 		UITheme.FONT_MICRO,
 		UITheme.COLOR_DIM,
 		true
@@ -10005,7 +10005,7 @@ func _sync_defense_phase_from_objectives() -> void:
 	if _defense_phase == "available" and not _defense_offer_notified:
 		_defense_offer_notified = true
 		_notify_feedback(
-			"Key position seized: extract now, or hold E at the position to defend.",
+			"Key position seized: extract now, or hold F at the position to defend.",
 			MissionHudScript.COLOR_OLIVE
 		)
 
@@ -10014,7 +10014,7 @@ func _defense_hud_hint() -> String:
 	if not _defense_initialized:
 		return ""
 	if _defense_phase == "available":
-		return "OPTIONAL DEFENSE: hold E at captured position"
+		return "OPTIONAL DEFENSE: hold F at captured position"
 	if _defense_phase == "active":
 		return "DEFENDING WAVE %d/%d - %d HOSTILES" % [
 			_defense_wave_index + 1,
@@ -15036,7 +15036,7 @@ func _refresh_hud() -> void:
 	if _extraction_mat != null:
 		_extraction_mat.albedo_color = Color(0.36, 0.49, 0.34, 0.96) if can_extract else Color(0.42, 0.41, 0.38, 0.95)
 	if _extraction_label != null:
-		_extraction_label.text = "EXTRACTION POINT (READY - Hold E)" if can_extract else "EXTRACTION POINT (LOCKED)"
+		_extraction_label.text = "EXTRACTION POINT (READY - Hold F)" if can_extract else "EXTRACTION POINT (LOCKED)"
 		_extraction_label.modulate = Color(0.76, 0.90, 0.72, 1.0) if can_extract else Color(0.92, 0.88, 0.76, 1.0)
 		var extraction_dist := 9999.0
 		if _player != null:

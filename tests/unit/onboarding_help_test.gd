@@ -102,7 +102,7 @@ func test_story_copy_catalog_covers_onboarding_and_company_identity() -> void:
 		all_text += " " + str(step_dict.get("title", "")) + " " + str(step_dict.get("body", ""))
 	var lower := all_text.to_lower()
 	for needle in [
-		"wasd", "mouse", "rmb", "r reload", "hold e", "space", "crouch",
+		"wasd", "mouse", "rmb", "r reload", "hold f", "space", "crouch", "lean",
 		"sprint", "revive", "permadeath", "extract", "defend", "traits", "pattern",
 		"ancre", "specialist", "contracted", "wounded", "roll of honour",
 	]:
@@ -149,9 +149,9 @@ func test_story_copy_avoids_forbidden_design_or_sci_fi_terms() -> void:
 	]:
 		assert_false(lower.contains(forbidden), "copy should not contain '%s'" % forbidden)
 	var controls := StoryCopy.controls_compact_line()
-	for needle in ["WASD move", "Space jump", "Shift sprint", "Ctrl/C crouch", "Mouse look", "LMB shoot", "RMB aim", "R reload", "Hold E interact", "Esc pause/menu"]:
+	for needle in ["WASD move", "Space jump", "Shift sprint", "Ctrl/C crouch", "Mouse look", "LMB shoot", "RMB aim", "R reload", "Q/E lean", "Hold F interact", "Esc pause/menu"]:
 		assert_true(controls.contains(needle), "controls line missing %s" % needle)
-	assert_eq(StoryCopy.CONTROLS_REFERENCE.size(), 11)
+	assert_eq(StoryCopy.CONTROLS_REFERENCE.size(), 12)
 	var has_crouch_ref := false
 	for row in StoryCopy.CONTROLS_REFERENCE:
 		if str((row as Dictionary).get("keys", "")).contains("CTRL") and str((row as Dictionary).get("action", "")).to_lower().contains("crouch"):
@@ -419,7 +419,7 @@ func test_contextual_hints_priorities_cooldowns_and_once_semantics() -> void:
 	extract["can_extract"] = true
 	var extract_hint := ContextualHelp.hint_for_state(extract, seen, 30.0)
 	assert_eq(str(extract_hint.get("id", "")), "extraction_ready")
-	assert_true(str(extract_hint.get("text", "")).contains("hold E"))
+	assert_true(str(extract_hint.get("text", "")).contains("hold F"))
 	extract["near_extraction"] = true
 	seen["extraction_ready"] = {"last_time": 0.0, "count": 1}
 	assert_eq(ContextualHelp.hint_for_state(extract, seen, 31.0), {})

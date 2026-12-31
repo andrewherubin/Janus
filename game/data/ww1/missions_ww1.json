@@ -24,12 +24,7 @@
       "objectives": [
         {
           "kind": "clear_node",
-          "role": "front_bay_1",
-          "side_selector": "enemy"
-        },
-        {
-          "kind": "bomb_dugout",
-          "role": "front_dugout",
+          "role": "front_bay_2",
           "side_selector": "enemy"
         },
         {
@@ -39,7 +34,12 @@
         },
         {
           "kind": "clear_node",
-          "role": "front_bay_2",
+          "role": "front_bay_1",
+          "side_selector": "enemy"
+        },
+        {
+          "kind": "bomb_dugout",
+          "role": "front_dugout",
           "side_selector": "enemy"
         },
         {
@@ -58,7 +58,7 @@
       "phase_plan": [
         {
           "phase": "prep",
-          "duration_seconds": 50.0
+          "duration_seconds": 40.0
         },
         {
           "phase": "barrage",
@@ -75,7 +75,7 @@
         },
         {
           "phase": "counterattack",
-          "warning_seconds": 24.0,
+          "warning_seconds": 18.0,
           "waves": [
             {
               "delay_seconds": 0.0,
@@ -88,7 +88,7 @@
               ]
             },
             {
-              "delay_seconds": 30.0,
+              "delay_seconds": 24.0,
               "size": 6,
               "repel_seconds": 52.0,
               "lane_roles": [
@@ -98,7 +98,7 @@
               ]
             },
             {
-              "delay_seconds": 26.0,
+              "delay_seconds": 20.0,
               "size": 4,
               "repel_seconds": 38.0,
               "lane_roles": [
@@ -477,7 +477,7 @@
       "phase_plan": [
         {
           "phase": "prep",
-          "duration_seconds": 60.0
+          "duration_seconds": 48.0
         },
         {
           "phase": "assault",
@@ -489,7 +489,7 @@
         },
         {
           "phase": "counterattack",
-          "warning_seconds": 15.0,
+          "warning_seconds": 12.0,
           "waves": [
             {
               "delay_seconds": 0.0,
@@ -502,7 +502,7 @@
               ]
             },
             {
-              "delay_seconds": 25.0,
+              "delay_seconds": 20.0,
               "size": 8,
               "repel_seconds": 80.0,
               "lane_roles": [
@@ -512,7 +512,7 @@
               ]
             },
             {
-              "delay_seconds": 20.0,
+              "delay_seconds": 16.0,
               "size": 12,
               "repel_seconds": 95.0,
               "lane_roles": [

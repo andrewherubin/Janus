@@ -41,6 +41,12 @@ func setup(p_host: Node, p_camera: Camera3D) -> bool:
 	if not initialized:
 		init_error = str(runtime.initialize_error)
 		return false
+	# Apply the player's saved volume/mute settings so the WW1 runtime's default
+	# bus levels (80/55/85/65/70) do not overwrite the sliders from Settings.
+	if runtime.has_method("apply_settings"):
+		var gs: Node = host.get_node_or_null("/root/GameState") if host.is_inside_tree() else null
+		if gs != null and gs.has_method("runtime_settings"):
+			runtime.call("apply_settings", gs.call("runtime_settings"))
 	listener = AudioListener3D.new()
 	listener.name = "FeelAudioListener"
 	camera.add_child(listener)

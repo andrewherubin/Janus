@@ -3,7 +3,7 @@ extends "res://tests/framework/test_case.gd"
 ## Verifies generated audio assets import into Godot and cover the gameplay
 ## sound catalog, plus bus/autoload wiring.
 
-const EXPECTED_SOUND_COUNT := 52
+const EXPECTED_SOUND_COUNT := 62
 const WEAPON_IDS := ["rifle_m24", "rifle_30cal", "shotgun_12ga", "pistol_1911", "mg_browning"]
 const LOOP_SOUNDS := [
 	"amb_wind_loop", "amb_rain_loop", "amb_mud_loop", "amb_fire_loop",
@@ -68,9 +68,10 @@ func test_spec_catalog_covers_gameplay_categories_with_valid_buses():
 	assert_eq(weapon_sounds.size(), WEAPON_IDS.size(), "each V1 weapon should have a distinct fire sound")
 	assert_true(AudioRules.ALL_SOUNDS.has("enemy_rifle_shot"))
 	assert_true(AudioRules.ALL_SOUNDS.has("enemy_mg_shot"))
-	for reload_sound in ["reload_rifle", "reload_pistol", "reload_mg", "reload_shotgun", "bolt_cycle", "empty_click", "ads_in"]:
+	assert_true(AudioRules.ALL_SOUNDS.has("weapon_mg_burst"))
+	for reload_sound in ["reload_rifle", "reload_pistol", "reload_mg", "reload_shotgun", "bolt_cycle", "bolt_cycle_2", "bolt_cycle_3", "grenade_pin", "grenade_fuse", "empty_click", "ads_in"]:
 		assert_true(AudioRules.ALL_SOUNDS.has(reload_sound))
-	for movement_sound in ["footstep_dirt_1", "footstep_dirt_2", "footstep_dirt_3", "footstep_dirt_crouch", "footstep_dirt_sprint", "jump_gear", "land_thud"]:
+	for movement_sound in ["footstep_dirt_1", "footstep_dirt_2", "footstep_dirt_3", "footstep_dirt_crouch", "footstep_dirt_sprint", "footstep_duckboard_1", "footstep_duckboard_2", "footstep_duckboard_3", "jump_gear", "land_thud"]:
 		assert_true(AudioRules.ALL_SOUNDS.has(movement_sound))
 	for mix_sound in ["impact_dirt", "impact_metal", "impact_wood", "impact_thud", "bullet_whiz_1", "bullet_whiz_2"]:
 		assert_true(AudioRules.ALL_SOUNDS.has(mix_sound))
@@ -78,6 +79,8 @@ func test_spec_catalog_covers_gameplay_categories_with_valid_buses():
 		assert_true(AudioRules.ALL_SOUNDS.has(ui_sound))
 	for cue_sound in ["briefing_cue", "extraction_chime", "hold_progress_chime", "wave_warning"]:
 		assert_true(AudioRules.ALL_SOUNDS.has(cue_sound))
+	for ww1_sound in ["event_shell_whistle_1", "event_shell_whistle_2"]:
+		assert_true(AudioRules.ALL_SOUNDS.has(ww1_sound))
 
 
 func test_audio_manager_autoload_registers_and_creates_all_buses():

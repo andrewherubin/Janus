@@ -189,3 +189,19 @@ func test_color_helpers_and_footer_button() -> void:
 	assert_eq(label.get_theme_color("font_color"), UITheme.COLOR_DANGER)
 	UITheme.set_label_color(null, UITheme.COLOR_DANGER)
 	label.free()
+
+
+func test_contrast_ratio_helper_and_accessible_text_tokens() -> void:
+	# WCAG contrast ratio is deterministic and symmetric.
+	assert_in_delta(UITheme.contrast_ratio(Color.WHITE, Color.BLACK), 21.0, 0.001)
+	assert_eq(UITheme.contrast_ratio(UITheme.COLOR_TEXT, UITheme.COLOR_BG), UITheme.contrast_ratio(UITheme.COLOR_BG, UITheme.COLOR_TEXT))
+	assert_greater_equal(UITheme.contrast_ratio(Color(0.0, 0.0, 0.0, 1.0), Color(1.0, 1.0, 1.0, 1.0)), 21.0 - 0.001)
+	# Readable text layers meet WCAG AA (>= 4.5:1) on the darkest panel surfaces
+	# (small secondary/dim text included).
+	assert_greater_equal(UITheme.contrast_ratio(UITheme.COLOR_TEXT, UITheme.COLOR_BG), 4.5)
+	assert_greater_equal(UITheme.contrast_ratio(UITheme.COLOR_MUTED, UITheme.COLOR_PANEL), 4.5)
+	assert_greater_equal(UITheme.contrast_ratio(UITheme.COLOR_MUTED, UITheme.COLOR_CARD), 4.5)
+	assert_greater_equal(UITheme.contrast_ratio(UITheme.COLOR_DIM, UITheme.COLOR_PANEL), 4.5)
+	assert_greater_equal(UITheme.contrast_ratio(UITheme.COLOR_DIM, UITheme.COLOR_BG), 4.5)
+	# Dim stays distinctly dimmer than muted so text hierarchy is preserved.
+	assert_less(UITheme.relative_luminance(UITheme.COLOR_DIM), UITheme.relative_luminance(UITheme.COLOR_MUTED))

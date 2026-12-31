@@ -943,7 +943,7 @@ static func format_prompt(context: Dictionary) -> Dictionary:
 	if bool(context.get("defense_offer", false)) and defense_phase == "available":
 		return _prompt_result("Hold to defend position (optional)", KEY_GLYPH, true, COLOR_AMBER)
 	if defense_phase == "available":
-		return _prompt_result("Position seized - extract now, or hold E at the position to defend", "", true, COLOR_OLIVE)
+		return _prompt_result("Position seized - extract now, or hold F at the position to defend", "", true, COLOR_OLIVE)
 	if defense_phase == "repelled":
 		return _prompt_result("Position held - reach extraction", "", true, COLOR_OLIVE)
 	if bool(context.get("near_objective", false)):

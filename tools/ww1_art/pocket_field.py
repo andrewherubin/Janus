@@ -968,6 +968,96 @@ def cellar_delta(x: float, z: float) -> float:
 
 POCKET_STEP_H = 0.27
 
+# ---------------------------------------------------------------------------
+# Fire-bay firing lip
+# ---------------------------------------------------------------------------
+# The front-line fire bays/strongpoint/listening posts are proper WW1 firing
+# positions: a soldier stands on the 0.27-0.34 m fire step and fires over a low
+# lip while crouching (or dropping to the trench floor) keeps them protected.
+# The lip is lowered to `FIRE_LIP_RISE_M` above the trench floor so a standing
+# eye (stand eye 1.60 m above the fire-step tread) clears it by ~0.25 m while a
+# crouched eye (1.15 m) stays ~0.2 m below it, without changing the validated
+# trench depth (2.1-2.5 m) or fire-step height (<= 0.34 m) standards.
+FIRE_LIP_RISE_M = 1.35        # fired-over lip height above the trench floor
+FIRE_LIP_HALF_WIDTH_M = 2.0   # notch half-width along the trench line
+FIRE_LIP_REACH_M = 4.5        # forward (enemy-facing) reach of the lowered lip
+FIRE_LIP_BLEND_M = 1.5        # smooth blend distance at the notch edges
+
+
+@dataclass
+class FireLip:
+    x: float
+    z: float
+    fx: float  # facing direction (toward No Man's Land)
+    fz: float
+    floor_h: float
+
+
+_FIRE_LIPS: List[FireLip] = []
+
+
+def register_fire_lips(anchors: Sequence[Tuple[float, float, float, float]]) -> None:
+    """Register fire-position lips. The anchor stays at the sector node position;
+    `floor_h` is the local trench-floor minimum around it (read with the lip set
+    empty) so the target lip height is relative to the actual floor. A wide
+    lateral half-width covers each node's modest snapped-centreline offset."""
+    global _FIRE_LIPS
+    _FIRE_LIPS = []
+    out: List[FireLip] = []
+    for (x, z, fx, fz) in anchors:
+        floor_h = _local_floor_height(float(x), float(z))
+        out.append(FireLip(float(x), float(z), float(fx), float(fz), floor_h))
+    _FIRE_LIPS = out
+
+
+def _local_floor_height(x: float, z: float, radius: float = 2.0) -> float:
+    best = height_at(x, z)
+    steps = (-radius, -radius * 0.5, 0.0, radius * 0.5, radius)
+    for dx in steps:
+        for dz in steps:
+            v = height_at(x + dx, z + dz)
+            if v < best:
+                best = v
+    return best
+
+
+def _smooth_band(d: float, inner: float, outer: float) -> float:
+    a = abs(d)
+    if inner >= outer:
+        return 1.0 if a <= inner else 0.0
+    if a <= inner:
+        return 1.0
+    if a >= outer:
+        return 0.0
+    t = (a - inner) / (outer - inner)
+    return 1.0 - t * t * (3.0 - 2.0 * t)
+
+
+def _fire_lip_apply(x: float, z: float, h: float) -> float:
+    """Lower the fire-bay front lip: anything above the fired-over lip height in
+    the notch region in front of a registered fire position is pulled down."""
+    if not _FIRE_LIPS:
+        return h
+    for lip in _FIRE_LIPS:
+        rx = x - lip.x
+        rz = z - lip.z
+        if abs(rx) > 7.0 or abs(rz) > 7.0:
+            continue
+        along = rx * (-lip.fz) + rz * lip.fx
+        fwd = rx * lip.fx + rz * lip.fz
+        if fwd < 0.3:
+            continue
+        lip_h = lip.floor_h + FIRE_LIP_RISE_M
+        if h <= lip_h:
+            continue
+        lat_w = _smooth_band(along, FIRE_LIP_HALF_WIDTH_M, FIRE_LIP_HALF_WIDTH_M + FIRE_LIP_BLEND_M)
+        fwd_w = _smooth_band(fwd, FIRE_LIP_REACH_M, FIRE_LIP_REACH_M + FIRE_LIP_BLEND_M)
+        w = lat_w * fwd_w
+        if w <= 0.0:
+            continue
+        h += (lip_h - h) * w
+    return h
+
 
 def pocket_main_profile(d: float, scale: float) -> Tuple[float, float]:
     """Fire-bay / traverse cross-section (same validated grammar as the 128 m
@@ -1306,7 +1396,7 @@ def height_at(x: float, z: float) -> float:
             edge_fade = smoothstep(0.0, 0.45, -cs.cut)
             clump = 0.05 * fbm(x * 2.4, z * 2.4, 2, SEED + 79) + 0.04 * fbm(x * 0.85, z * 0.85, 2, SEED + 81)
             h += edge_fade * clump
-        return h
+        return _fire_lip_apply(x, z, h)
     corr_fade = smoothstep(1.4, 4.4, cs.dist)
     h = base + micro * (0.30 + 0.70 * corr_fade)
     h += road_eval(x, z)[0]
@@ -1318,7 +1408,7 @@ def height_at(x: float, z: float) -> float:
         h += 0.075 * fbm(x * 2.3, z * 2.3, 2, SEED + 83) * clod_w
     if corr_fade > 0.0:
         h += crater_delta_sum(x, z) * smoothstep(2.6, 3.8, cs.dist)
-    return h
+    return _fire_lip_apply(x, z, h)
 
 
 def in_cut_region(x: float, z: float) -> bool:

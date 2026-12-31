@@ -1,13 +1,15 @@
 # WW1 Audio Runtime Module
 
-**Status:** Standalone production runtime module implemented and tested on
-branch `audio/runtime-integration` (additive; **not wired into gameplay, the
-era switch, menus or the WW2 `AudioManager` autoload yet**). Committed WW1
+**Status:** Runtime module implemented and tested; wired into the solo WW1
+trench mission via `lookdev/feel_lab/feel_audio.gd` (which instantiates it,
+attaches the FP-camera listener and now applies saved player volume/mute
+settings after `initialize()`) — it is **not** a full era-switch autoload or a
+replacement for the legacy `AudioManager` used by menus/LAN. Committed WW1
 audio catalog: 65 manifest events, 213 CC0 assets (205 48 kHz mono WAV
 one-shots + 8 stereo OGG beds, 25.38 MB). **Manual listening QA has not been
-performed**; all assets remain `qa_status: pending-listening`. The existing WW2
-`AudioManager`, `audio_rules.gd`, WW2 audio assets, settings and tests are
-untouched.
+performed**; all assets remain `qa_status: pending-listening`. See
+[`AUDIO_SOURCING_VERDICT.md`](../lookdev/AUDIO_SOURCING_VERDICT.md) for the
+overhaul's open-source sourcing verdict and the synthesized fallback sounds.
 
 See also: [Audio foundation](../lookdev/AUDIO_FOUNDATION.md),
 [Realistic audio spike](../spikes/REALISTIC_AUDIO.md),

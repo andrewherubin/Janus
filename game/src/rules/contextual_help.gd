@@ -66,9 +66,9 @@ static func hint_for_state(context: Dictionary, seen: Dictionary, now: float = 0
 	var revive_target := int(context.get("revive_target", -1))
 	if revive_target >= 0:
 		var revive_name := str(context.get("revive_name", "")).strip_edges()
-		var revive_text := "Teammate down - press E nearby to revive."
+		var revive_text := "Teammate down - press F nearby to revive."
 		if revive_name != "":
-			revive_text = "Revive %s - hold E nearby (needs aid 2+)." % revive_name
+			revive_text = "Revive %s - hold F nearby (needs aid 2+)." % revive_name
 		var active_revive := _accept("revive_target", revive_text, seen, now)
 		if not active_revive.is_empty():
 			return active_revive
@@ -98,7 +98,7 @@ static func hint_for_state(context: Dictionary, seen: Dictionary, now: float = 0
 
 	var first_steps := _accept(
 		"first_steps",
-		"WASD move | RMB aim (no reticle dot) | LMB fire | R reload | Hold E interact | Esc pause",
+		"WASD move | RMB aim (no reticle dot) | LMB fire | R reload | Q/E lean | Hold F interact | Esc pause",
 		seen,
 		now
 	)
@@ -110,7 +110,7 @@ static func hint_for_state(context: Dictionary, seen: Dictionary, now: float = 0
 		var bonus := maxi(0, int(context.get("defense_bonus_percent", 0)))
 		var defense_hint := _accept(
 			"defense_offer",
-			"Position seized - hold E here to defend, or extract now.",
+			"Position seized - hold F here to defend, or extract now.",
 			seen,
 			now
 		)
@@ -120,7 +120,7 @@ static func hint_for_state(context: Dictionary, seen: Dictionary, now: float = 0
 	if bool(context.get("can_extract", false)) and not bool(context.get("near_extraction", false)):
 		var extract_hint := _accept(
 			"extraction_ready",
-			"Extraction ready - reach the beacon and hold E to leave.",
+			"Extraction ready - reach the beacon and hold F to leave.",
 			seen,
 			now
 		)

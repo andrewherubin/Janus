@@ -155,10 +155,30 @@ def measure_trench(field: pf.Field, sp: pf.WorldSpec) -> Dict[str, Any]:
     return {"design": design, "measured": measured}
 
 
+def _fire_lip_anchors(sectors: Dict[str, Any]) -> List[Tuple[float, float, float, float]]:
+    """Fire-position lips from the sector combat nodes (both sides). The facing
+    points toward No Man's Land: British face -Z, German face +Z (mirrored)."""
+    fire_roles = {
+        "front_bay_1", "front_bay_2", "front_traverse", "front_strongpoint",
+        "front_dugout_position", "listening_post",
+    }
+    face = {pf.SIDE_BRITISH: (0.0, -1.0), pf.SIDE_GERMAN: (0.0, 1.0)}
+    out: List[Tuple[float, float, float, float]] = []
+    for node in sectors.get("trench_nodes", []):
+        if str(node.get("role", "")) not in fire_roles:
+            continue
+        pos = node.get("pos", [0.0, 0.0])
+        fx, fz = face.get(str(node.get("side", "")), (0.0, -1.0))
+        out.append((float(pos[0]), float(pos[1]), fx, fz))
+    return out
+
+
 def build_all(out_dir: Path, preview_dir: Optional[Path] = None, with_kit: bool = True,
               hf_cache: Optional[Path] = None) -> Dict[str, Any]:
     t0 = time.time()
     sp = pf.spec()
+    sectors_fire = json.loads(SECTOR_PATH.read_text(encoding="utf-8"))
+    pf.register_fire_lips(_fire_lip_anchors(sectors_fire))
     timings: Dict[str, float] = {}
 
     t = time.time()

@@ -7,10 +7,10 @@ extends RefCounted
 
 const ASSAULT_STEPS := [
 	"1  March up from rear staging  — follow the trench and brass beacon to the front",
-	"2  Clear Fire Bay I  — cross No Man's Land behind the creeping barrage",
-	"3  Bomb the Dugout  — clear defenders, then HOLD E to plant the charge",
-	"4  Clear the Traverse and Fire Bay II",
-	"5  Take the Strongpoint  — clear defenders, then HOLD E to capture",
+	"2  Clear Fire Bay II  — cross No Man's Land behind the creeping barrage",
+	"3  Clear the Traverse  — work along the enemy trench in one sweep",
+	"4  Clear Fire Bay I, then bomb the Dugout  — HOLD F to plant the charge",
+	"5  Take the Strongpoint  — clear defenders, then HOLD F to capture",
 	"6  Hold the Strongpoint against the counterattack, then withdraw to extraction",
 ]
 const DEFENSE_STEPS := [
@@ -62,7 +62,7 @@ static func briefing_summary(kind: String) -> String:
 	return (
 		"Zero hour is coming. You start safe at rear staging — march up the communication trench "
 		+ "to the front, then cross No Man's Land behind the creeping barrage and clear the enemy "
-		+ "trench in order. Follow the brass beacon and compass marker, HOLD E at each objective, "
+		+ "trench in order. Follow the brass beacon and compass marker, HOLD F at each objective, "
 		+ "and after the counterattack is broken withdraw to the rear staging extraction point."
 	)
 
@@ -74,7 +74,7 @@ static func briefing_route_text(kind: String) -> String:
 static func briefing_controls_text() -> String:
 	return (
 		"WASD move · Mouse look · Space jump · Shift sprint · C/Ctrl crouch (hold) - release to stand\n"
-		+ "LMB fire · RMB aim · R reload · G grenade · V bayonet · E interact (hold) · Esc free mouse\n"
+		+ "LMB fire · RMB aim · R reload · G grenade · V bayonet · Q/E lean / F interact (hold) · Esc free mouse\n"
 		+ "Bullets fly and drop over distance · Use cover and fire from the trench"
 	)
 

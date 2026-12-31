@@ -34,6 +34,20 @@ the existing ENet LAN co-op path, net-smoke and legacy tests/probes until Phase 
 it. Manual interactive/listening/visual/accessibility/touch QA, 2-PC LAN QA, external Gate
 review and full multi-era UI/save/extra-era migration remain pending.
 
+## Overhaul Pass (2026-12-30, branch `task/6f0f3d8c-...`)
+
+Broad NPC / map / audio / UI / audit pass; full prioritized findings and backlog
+are in `docs/design/OVERHAUL_AUDIT.md`.
+
+- **Trench height & sightlines (data/geometry, no vertical peek):** `tools/ww1_art/pocket_field.py` + `build_pocket.py` lower the fire-bay parapet lip (FIRE_LIP_RISE_M 1.35 over the trench floor) at the 12 combat fire positions (bays, traverse, strongpoint, dugout position, listening post; both sides, 180°-symmetric); pocket `.bin`/fixtures/meta/kit regenerated deterministically (`verify_pocket.py` byte-identical). Standing eye now clears the lip by ~0.23-0.39 m while crouch stays shielded. `ww1_terrain_field.gd` adds `STAND_EYE_M`/`CROUCH_EYE_M`/`FIRE_LIP_RISE_M` + deterministic `forward_crest`/`cover_normalized`/`los_clear`; new `tests/unit/ww1_fire_sector_test.gd` asserts all 12 positions + symmetry.
+- **Missions/maps:** assault objectives reordered to a single sweep (Fire Bay II -> Traverse -> Fire Bay I -> Dugout -> Strongpoint; removes ~156 m backtracking); pacing trimmed (assault prep 50->40, warning 24->18, wave gaps 30/26->24/20; defense prep 60->48, warning 15->12, gaps 25/20->20/16); guidance route/step copy and parity fixtures (`tools/build_ww1_parity_fixtures.py`, `ww1_sector_cases.json`) updated.
+- **Q/E lean (new, rebindable):** `game/src/rules/ww1_lean_rules.gd` pure helpers + `trench_player.gd` horizontal eye/weapon lean (up to ~0.33 m + 4° roll, clearance clamp against kit/terrain so you cannot lean through cover); InputMap actions `lean_left`=Q / `lean_right`=E (defaults), `interact`=F (was E), melee V-only; both lean actions rebindable through `AudioRules.KEYBIND_ACTIONS` + settings rebind rows; `trench_mission.get_combat_target_state()` exposes `lean_amount`/`is_leaning` and garrison discovery consumes it (replacing stale `peeking`); `tests/unit/ww1_lean_test.gd`. Controls/briefing/Field Manual copy updated to F interact + Q/E lean.
+- **NPC behavior/graphics:** enemy locomotion accel/decel (`EnemyAIRules.stride_speed_blend`) + smooth ground settle; LOD hysteresis (`enemy_lod_for_distance_hysteresis`, 1.5 m margin); nearest <=6 visible ambient actors <=20 m run the two-hand rifle IK overlay + garrison raises to LOD1 <=16 m (shadows still off); faction side tint baked once into shared templates instead of per-actor material duplication; recoil/hit yaw kick moved to weapon-only with seeded per-actor visual RNG; idle scan wired to the held weapon; `muzzle_world()` uses the GLB muzzle socket. Authored rifle-combat animation library wiring remains deferred.
+- **Audio:** `tools/build_audio_assets.py` improved (layered biquad gunshot, equal-power loop crossfade) + 10 new one-shots (incoming shell whistle, grenade pin/fuse, bolt variants, duckboard footsteps, MG burst) -> 62 files / ~4.01 MB; open-source sourcing verdict in `docs/lookdev/AUDIO_SOURCING_VERDICT.md` (no verifiable CC0/PD model-specific WW1 gun recordings); `feel_audio.gd` now applies saved player volume/mute settings to `WW1AudioRuntime`.
+- **Player settings:** `trench_player.gd` applies saved mouse sensitivity, invert-Y, FOV (hip/ADS proportional) and reduced-motion (suppresses sprint FOV nudge) from `GameState.runtime_settings()`.
+- **UI:** trench HUD reduced-motion freeze helpers + high-contrast text/border routing + verbatim checklist glyphs; WCAG contrast helper and brightened `dim` token (>=4.5:1); header utility buttons 11 px/32 px, map label floor 11 px; 1/2/3 + Ctrl(+Shift)+Tab tab hotkeys with focus restore on drawer/ledger/retire close; Settings `GRAPHICS QUALITY` (Low/Med/High/Ultra) + `UI SCALE` presets (persisted via AudioRules normalizer; boot-time renderer apply is a follow-up); `project.godot` default shadow atlas 4096->2048 / filter 3->2.
+- **Verification:** `python tools/dev.py verify` PASS; `python tools/dev.py coverage` PASS 97.30% branch; `python tools/dev.py godot-test --parallel 4` 550 passed / 0 failed / 81 files; multiplayer harness 5/5 PASS; `net-smoke --auto` and `--auto --mode mission` PASS; `verify_pocket.py` PASS. Manual visual/listening/interactive QA and Gates 1-5 remain pending.
+
 ## Mercenary & Section Work Redesign - Phase 2 Implemented (merged main `8582e6e`) + v4 UI Feedback Pass (branch `ww1/ui-mercenary-models`, pending merge, 2026-12-28)
 
 **Post-merge hotfixes (2026-12-28):** fixed the UI world-plate backdrop never
@@ -1988,15 +2002,18 @@ anything beyond this list without adding code and passing tests.
 ## Audio, Settings & Accessibility (Implemented, Manual Listening QA Pending)
 
 - **Generated diagnostic audio:** `tools/build_audio_assets.py` deterministically
-  synthesizes 52 mono 16-bit PCM WAVs at 22,050 Hz in `game/assets/audio/`
-  (~3.86 MB, 15 MB budget, stdlib only, `--list/--out/--check`): 5 per-weapon
-  player gunshots + 2 enemy fire variants, 4 reload variants + bolt/empty/ADS
-  handling, dirt/metal/wood/gear-thud impacts, 2 bullet whiz variants, 3 walk +
-  crouch/sprint footsteps, jump gear/landing thud, UI hover/click/confirm/back/
+  synthesizes 62 mono 16-bit PCM WAVs at 22,050 Hz in `game/assets/audio/`
+  (~4.01 MB, 15 MB budget, stdlib only, `--list/--out/--check`): 5 per-weapon
+  player gunshots + 2 enemy fire variants (improved layered biquad synthesis),
+  4 reload variants + bolt/empty/ADS handling + 2 extra bolt variants, dirt/
+  metal/wood/gear-thud impacts, 2 bullet whiz variants, 3 walk + crouch/sprint +
+  3 duckboard footsteps, jump gear/landing thud, UI hover/click/confirm/back/
   error, radio beep/briefing cue/extraction/hold/wave cues, 6 seamless ambient
   loops (wind/rain/mud/fire/distant artillery/remote gunfire), 4 distant battle
-  one-shots, 3 muted music layers + extract/debrief stings. Assets are synthetic
-  diagnostics, not recorded sound. See `docs/design/AUDIO.md`.
+  one-shots, 3 muted music layers + extract/debrief stings, plus incoming shell
+  whistle, grenade pin/fuse and MG burst one-shots. Assets are synthetic
+  diagnostics, not recorded sound. See `docs/design/AUDIO.md` and
+  `docs/lookdev/AUDIO_SOURCING_VERDICT.md`.
 - **Runtime audio architecture:** `AudioRules` (pure settings/catalog/mapping/
   keybind rules) + `AudioManager` autoload (`project.godot`, after `GameState`):
   creates Master/Music/SFX/Ambient/UI buses with Master routing, pools 12 2D +
@@ -2032,7 +2049,7 @@ anything beyond this list without adding code and passing tests.
   Results enters debrief music and plays the extract/debrief sting.
 - Evidence: Python `test_build_audio_assets.py` (8 tests: registry, WAV
   headers/levels/DC, loop length+seams, weapon transients, UI/step/ambient
-  balance, determinism/check roundtrip, committed sync + 3.86 MB/15 MB budget,
+  balance, determinism/check roundtrip, committed sync + 4.01 MB/15 MB budget,
   CLI); GDScript `audio_assets_test.gd` (4, WAV import/mono/lengths/specs/buses/
   autoload), `audio_rules_test.gd` (6, normalization/clamping/migration/bus dB/
   music+ambient targets/mappings/keybinds), `audio_manager_test.gd` (6, bus

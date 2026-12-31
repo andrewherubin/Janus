@@ -21,6 +21,19 @@ var pulse: float = 0.0
 var _pill: StyleBoxFlat
 var _arrow_bg: StyleBoxFlat
 
+## Marker alpha: a gentle brass pulse in normal motion, a static value under the
+## reduced-motion accessibility setting. Pure and headless-safe for tests.
+static func pulse_alpha(pulse: float, reduced: bool) -> float:
+	if reduced:
+		return 0.82
+	return 0.82 + 0.18 * sin(pulse * 4.0)
+
+## On-screen chevron vertical bob; zero under reduced motion.
+static func chevron_bob(pulse: float, reduced: bool) -> float:
+	if reduced:
+		return 0.0
+	return sin(pulse * 3.6) * 2.0
+
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -74,12 +87,13 @@ func _draw() -> void:
 		return
 	var f: Font = ThemeDB.fallback_font
 	var col: Color = COL_DANGER if danger else COL_BRASS
-	var a: float = 0.82 + 0.18 * sin(pulse * 4.0)
+	var reduced: bool = UITheme.reduced_motion_active()
+	var a: float = pulse_alpha(pulse, reduced)
 	var main := Color(col.r, col.g, col.b, col.a * a)
 	var view_size: Vector2 = size if size.x > 1.0 and size.y > 1.0 else get_viewport_rect().size
 	if mode == "onscreen":
 		# On-screen "go here": clear chevron above the objective point + compact distance label.
-		var bob: float = sin(pulse * 3.6) * 2.0
+		var bob: float = chevron_bob(pulse, reduced)
 		var apex: Vector2 = pos + Vector2(0.0, -28.0 + bob)
 		var dark := Color(0.0, 0.0, 0.0, 0.68)
 		var soft_main := Color(col.r, col.g, col.b, col.a * 0.90 * a)

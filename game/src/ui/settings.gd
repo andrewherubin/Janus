@@ -14,6 +14,8 @@ var _vsync: CheckButton
 var _high_contrast: CheckButton
 var _reduced_motion: CheckButton
 var _subtitles: CheckButton
+var _quality_preset: OptionButton
+var _ui_scale: OptionButton
 var _mute_toggle: CheckButton
 var _volume_sliders: Dictionary = {}
 var _volume_labels: Dictionary = {}
@@ -24,6 +26,40 @@ var _rebind_buttons: Dictionary = {}
 var _draft_keybinds: Dictionary = {}
 var _rebind_action := ""
 var _loading := false
+
+
+const QUALITY_LABELS: Array[String] = ["Low", "Medium", "High", "Ultra"]
+const DEFAULT_QUALITY_PRESET := "high"
+const UI_SCALE_LABELS: Array[String] = ["90%", "100%", "110%", "125%"]
+const DEFAULT_UI_SCALE := "100%"
+
+
+## Pure mapping from a quality preset label to renderer parameters. Defaults to
+## the High bar (native 1080p, 2048 shadow atlas, 2 splits, medium shadow filter,
+## no SSAO) per the WW1 quality standards. Headless callers skip application.
+static func quality_parameters(preset: String) -> Dictionary:
+	match preset.to_lower():
+		"low":
+			return {"render_scale": 0.67, "shadow_size": 1024, "shadow_splits": 1, "soft_shadow_filter": 1, "ssao": false, "fsr": true}
+		"medium":
+			return {"render_scale": 0.85, "shadow_size": 2048, "shadow_splits": 2, "soft_shadow_filter": 2, "ssao": false, "fsr": true}
+		"ultra":
+			return {"render_scale": 1.0, "shadow_size": 4096, "shadow_splits": 4, "soft_shadow_filter": 3, "ssao": true, "fsr": false}
+		_:
+			return {"render_scale": 1.0, "shadow_size": 2048, "shadow_splits": 2, "soft_shadow_filter": 2, "ssao": false, "fsr": false}
+
+
+## UI scale presets map to a whole-interface multiplier driven by the app shell.
+static func ui_scale_factor(preset_label: String) -> float:
+	match preset_label:
+		"90%":
+			return 0.9
+		"110%":
+			return 1.1
+		"125%":
+			return 1.25
+		_:
+			return 1.0
 
 
 func _ready() -> void:
@@ -137,7 +173,7 @@ func _build_ui() -> void:
 		["look", "MOUSE", "Look"],
 		["shoot", "LMB", "Shoot"],
 		["reload", "R", "Reload"],
-		["interact", "E (HOLD)", "Interact / Secure / Revive / Extract"],
+		["interact", "F (HOLD)", "Interact / Secure / Revive / Extract"],
 		["pause", "ESC", "Pause / Menu"],
 	]
 	for binding in bindings:
@@ -309,6 +345,34 @@ func _build_ui() -> void:
 	_subtitles.toggled.connect(_on_generic_toggle.bind("Subtitles"))
 	display_grid.add_child(_subtitles)
 
+	var quality_cell := VBoxContainer.new()
+	quality_cell.add_theme_constant_override("separation", 0)
+	quality_cell.add_child(UITheme.make_label("GRAPHICS QUALITY", UITheme.FONT_MICRO, UITheme.COLOR_MUTED, false))
+	_quality_preset = OptionButton.new()
+	_quality_preset.name = "QualityPreset"
+	_quality_preset.focus_mode = Control.FOCUS_ALL
+	_quality_preset.tooltip_text = "Render scale, shadow atlas, AA and SSAO per visual tier"
+	for item in QUALITY_LABELS:
+		_quality_preset.add_item(item)
+	_quality_preset.selected = maxi(0, QUALITY_LABELS.find(DEFAULT_QUALITY_PRESET.capitalize()))
+	_quality_preset.item_selected.connect(_on_quality_preset_selected)
+	quality_cell.add_child(_quality_preset)
+	display_grid.add_child(quality_cell)
+
+	var scale_cell := VBoxContainer.new()
+	scale_cell.add_theme_constant_override("separation", 0)
+	scale_cell.add_child(UITheme.make_label("UI SCALE", UITheme.FONT_MICRO, UITheme.COLOR_MUTED, false))
+	_ui_scale = OptionButton.new()
+	_ui_scale.name = "UiScalePreset"
+	_ui_scale.focus_mode = Control.FOCUS_ALL
+	_ui_scale.tooltip_text = "Interface magnification preset"
+	for item in UI_SCALE_LABELS:
+		_ui_scale.add_item(item)
+	_ui_scale.selected = maxi(0, UI_SCALE_LABELS.find(DEFAULT_UI_SCALE))
+	_ui_scale.item_selected.connect(_on_ui_scale_selected)
+	scale_cell.add_child(_ui_scale)
+	display_grid.add_child(scale_cell)
+
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rv.add_child(spacer)
@@ -355,6 +419,12 @@ func _load_values() -> void:
 	_reduced_motion.set_pressed_no_signal(bool(settings.get("reduced_motion", false)))
 	_subtitles.set_pressed_no_signal(bool(settings.get("subtitles", true)))
 	_mute_toggle.set_pressed_no_signal(bool(settings.get("muted", false)))
+	var qp := str(settings.get("quality_preset", DEFAULT_QUALITY_PRESET)).to_lower()
+	var qi := QUALITY_LABELS.find(qp.capitalize())
+	_quality_preset.selected = qi if qi >= 0 else QUALITY_LABELS.find(DEFAULT_QUALITY_PRESET.capitalize())
+	var us := str(settings.get("ui_scale", DEFAULT_UI_SCALE))
+	var ui_idx := UI_SCALE_LABELS.find(us)
+	_ui_scale.selected = ui_idx if ui_idx >= 0 else UI_SCALE_LABELS.find(DEFAULT_UI_SCALE)
 	for key in _volume_sliders.keys():
 		var slider := _volume_sliders[key] as HSlider
 		slider.set_value_no_signal(clampf(float(settings.get(key, 50.0)), 0.0, 100.0))
@@ -444,6 +514,26 @@ func _on_generic_toggle(_pressed: bool, what: String) -> void:
 	_mark_unsaved(what)
 
 
+func _on_quality_preset_selected(_index: int) -> void:
+	_apply_quality_preset()
+	_mark_unsaved("Graphics quality")
+
+
+func _on_ui_scale_selected(_index: int) -> void:
+	_mark_unsaved("UI scale")
+
+
+func _apply_quality_preset() -> void:
+	# Renderer tuning is a no-op on headless runs and is re-applied at boot by the
+	# app shell from the persisted `quality_preset` token.
+	if DisplayServer.get_name() == "headless":
+		return
+	var params := quality_parameters(str(_quality_preset.get_item_text(_quality_preset.selected)))
+	var vp := get_viewport()
+	if vp != null:
+		vp.scaling_3d_scale = float(params.get("render_scale", 1.0))
+
+
 func _on_fullscreen_toggled(pressed: bool) -> void:
 	_apply_fullscreen(pressed)
 	if _loading:
@@ -514,6 +604,8 @@ func _collect_form_settings() -> Dictionary:
 	settings["subtitles"] = bool(_subtitles.button_pressed)
 	settings["muted"] = bool(_mute_toggle.button_pressed)
 	settings["sound_enabled"] = not bool(_mute_toggle.button_pressed)
+	settings["quality_preset"] = str(_quality_preset.get_item_text(_quality_preset.selected)).to_lower()
+	settings["ui_scale"] = str(_ui_scale.get_item_text(_ui_scale.selected))
 	for key in _volume_sliders.keys():
 		var slider := _volume_sliders[key] as HSlider
 		settings[key] = clampf(float(slider.value), 0.0, 100.0)

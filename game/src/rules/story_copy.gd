@@ -37,7 +37,8 @@ const CONTROLS_REFERENCE: Array = [
 	{"keys": "LMB", "action": "Shoot"},
 	{"keys": "RMB", "action": "Aim down sights (no permanent reticle)"},
 	{"keys": "R", "action": "Reload"},
-	{"keys": "E (HOLD)", "action": "Interact / Secure / Defend / Extract"},
+	{"keys": "F (HOLD)", "action": "Interact / Secure / Defend / Extract"},
+	{"keys": "Q / E", "action": "Lean left / right around cover (rebindable)"},
 	{"keys": "ESC", "action": "Pause / Field manual"},
 	{"keys": "H", "action": "Hide or show HUD"},
 ]
@@ -103,9 +104,9 @@ const ONBOARDING_STEPS: Array = [
 		"id": "objectives",
 		"kicker": "MISSION",
 		"glyph": "flag",
-		"title": "HOLD E TO ACT",
-		"body": "WASD move, mouse look, LMB fire, RMB aim, R reload, Space jump, Shift sprint, hold Ctrl/C to crouch. Clear, hold or defend the trench, then reach relief and hold E to extract.",
-		"keys": ["W A S D", "LMB", "RMB", "R", "E (HOLD)"],
+		"title": "HOLD F TO ACT",
+		"body": "WASD move, mouse look, LMB fire, RMB aim, R reload, Space jump, Shift sprint, hold Ctrl/C to crouch, Q/E to lean around cover. Clear, hold or defend the trench, then reach relief and hold F to extract.",
+		"keys": ["W A S D", "LMB", "RMB", "R", "F (HOLD)"],
 	},
 	{
 		"id": "help",
@@ -280,4 +281,4 @@ static func results_next_step(result: String, roster_empty: bool) -> String:
 
 
 static func controls_compact_line() -> String:
-	return "Controls: WASD move | Space jump | Shift sprint | Ctrl/C crouch (hold) | Mouse look | LMB shoot | RMB aim | B fire mode | R reload | Hold E interact | Esc pause/menu"
+	return "Controls: WASD move | Space jump | Shift sprint | Ctrl/C crouch (hold) | Mouse look | LMB shoot | RMB aim | B fire mode | R reload | Q/E lean | Hold F interact | Esc pause/menu"

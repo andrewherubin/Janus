@@ -31,7 +31,7 @@ func _json(path: String) -> Dictionary:
 
 func test_hold_crouch_controls_and_copy() -> void:
 	var controls: String = Guidance.briefing_controls_text()
-	for token in ["C/Ctrl crouch (hold)", "LMB", "RMB", "R reload", "E interact", "Esc"]:
+	for token in ["C/Ctrl crouch (hold)", "LMB", "RMB", "R reload", "F interact", "Esc"]:
 		assert_true(controls.contains(token), "briefing controls missing %s" % token)
 	assert_true(controls.to_lower().contains("release"), "briefing explains releasing crouch")
 	var has_crouch_ref := false

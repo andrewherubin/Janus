@@ -75,15 +75,15 @@ are the hooks for later UI/co-op wiring.
 | `W A S D` + mouse | Move / look (mouse right turns view right; classic non-inverted Y; first click captures the mouse; `Esc` releases/re-captures) |
 | `Shift` (hold) | Double-time sprint 4.2 m/s; 180 stamina (9/s drain = 20 s full sprint, 18/s recovery, 1.0 s exhaustion cooldown, 5 restart threshold); blocked while aiming/crouched/exhausted/cooldown |
 | `Space` | Grounded jump (~0.98 m apex, 0.10 s coyote/buffer, edge-triggered so holding does not repeat; blocked while aiming/crouched/traversing; clears low sandbag/fire-step/debris steps, not ~2.3 m trench walls) |
-| `C` / `Ctrl` (hold) | Hold to crouch / release to stand if headroom clears (eye 1.60 m -> 1.15 m over 0.18 s, 1.4 m/s crouch walk; blocks jump/sprint; peek/crouch mutual exclusion) |
-| `Q` (hold) | Peek/lean over the parapet: eye 1.60 m -> 3.10 m with +0.22 m forward / +0.10 m right lean over 0.16 s; raises camera/muzzle over the ~5.8 m sandbag lip so you can aim down sights and shoot across NML; counts as exposed to enemy/garrison fire; release or hold `C`/`Ctrl` to duck back behind cover |
+| `C` / `Ctrl` (hold) | Hold to crouch / release to stand if headroom clears (eye 1.60 m -> 1.15 m over 0.18 s, 1.4 m/s crouch walk; blocks jump/sprint) |
+| `Q` / `E` (hold) | Lean left / right around cover (rebindable in Settings; defaults `Q`=left, `E`=right): shifts eye + weapon horizontally up to ~0.33 m with a small roll and a cover-clearance clamp so you cannot lean through solid cover; marks you leaning/exposed to AI. The old vertical hold-`Q` peek over the parapet was removed; the fire-bay parapet lip is lowered instead so a standing shot over the parapet works from the bay |
 | Right mouse (hold) | ADS 0.36 s raise / 0.29 s lower, FOV 74 -> 48, sight-aligned SMLE/Gewehr 98 |
 | Left mouse | Fire single shot (0.04 s trigger offset, pooled flash/smoke/casing, ballistic spread/recoil); automatic 0.72 s bolt cycle blocks the next shot |
 | `R` | Reload: SMLE 2.45 s magazine, Gewehr 98 2.62 s stripper clip; reserve consumed on completion, partial reloads respected |
 | `G` | Grenade (Mills No.5 / Stielhandgranate M1917 visual throw, 3.6 s fuse, 3 carried, arc/bounce/explosion) |
-| `V` / `F` | Bayonet/melee lunge (0.45 s, hit window at 0.15-0.22 s, ~2.2 m cone) |
-| `E` (tap) | Climb/descend a ladder or vault (smooth mount/climb/dismount path, aligned camera, procedural FP rail-hand/weapon-lowered pose; `WW1MovementRules` timing/stamina; fire/movement locked during traversal) |
-| `E` (hold) | Clear/capture an objective node, plant a dugout charge (3 s plant + 3 s fuse), or cut intact wire (9 s) |
+| `V` | Bayonet/melee lunge (0.45 s, hit window at 0.15-0.22 s, ~2.2 m cone) |
+| `F` (tap) | Climb/descend a ladder or vault (smooth mount/climb/dismount path, aligned camera, procedural FP rail-hand/weapon-lowered pose; `WW1MovementRules` timing/stamina; fire/movement locked during traversal) |
+| `F` (hold) | Clear/capture an objective node, plant a dugout charge (3 s plant + 3 s fuse), or cut intact wire (9 s); Interact moved from E to F in the overhaul (rebindable) |
 | `Esc` | Isolated scene: release/recapture mouse during play; leave scene on result screen. Normal flow: host pause/resume overlay (mouse released, recaptured on resume) / abort |
 
 No permanent reticle dot; a brief hit marker and damage vignette report hits.

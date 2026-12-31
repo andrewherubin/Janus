@@ -166,6 +166,26 @@ static func enemy_lod_for_distance(distance_m: float) -> int:
 	return 2
 
 
+const ENEMY_LOD_HYSTERESIS_M: float = 1.5
+
+
+static func enemy_lod_for_distance_hysteresis(distance_m: float, current_lod: int) -> int:
+	var target: int = enemy_lod_for_distance(distance_m)
+	var cur: int = clampi(current_lod, 0, 2)
+	if target == cur:
+		return cur
+	if target > cur:
+		# Moving farther away: drop detail at the hard threshold (no hysteresis).
+		return target
+	# target < cur (moving closer): only upgrade once clearly inside the nearer
+	# band so actors pacing back and forth exactly at 15/35 m stop rebuilding
+	# their model every frame.
+	var band_limit: float = ENEMY_LOD0_MAX_M if target == 0 else ENEMY_LOD1_MAX_M
+	if distance_m <= band_limit - ENEMY_LOD_HYSTERESIS_M:
+		return target
+	return cur
+
+
 static func defender_archetype_roster(node_kind: String, defenders: int) -> Array:
 	var count: int = maxi(1, defenders)
 	var pattern: Array = ARCHETYPE_ROLE_PATTERNS.get(node_kind, ARCHETYPE_ROLE_PATTERNS["default"]) as Array
