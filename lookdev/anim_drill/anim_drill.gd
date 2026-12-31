@@ -9,8 +9,8 @@ extends Node3D
 ## weapon handling is procedural overlay over weaponless clips.
 
 const ActorScript = preload("res://lookdev/anim_drill/anim_drill_actor.gd")
-const LIB_PATH := "res://game/assets/ww1/animations/ww1_animation_library.res"
-const GRIP_PATH := "res://game/assets/ww1/characters/grip_poses.json"
+const LIB_PATH := "res://game/assets/eras/ww1/animations/ww1_animation_library.res"
+const GRIP_PATH := "res://game/assets/eras/ww1/characters/grip_poses.json"
 const STANDARD_EYE := 1.60
 const STATES := [
 	{"id": "idle", "speed": 0.0, "crouch": 0.0, "aim": false},
@@ -109,7 +109,7 @@ func _check(name: String, ok: bool, detail: Variant = "") -> void:
 
 
 func _load_kit_materials() -> void:
-	var kit_dir: String = "res://game/assets/ww1/trench_kit/"
+	var kit_dir: String = "res://game/assets/eras/ww1/trench_kit/"
 	if not FileAccess.file_exists(kit_dir + "manifest.json"):
 		return
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(kit_dir + "manifest.json"))
@@ -167,7 +167,7 @@ func _kit_image(res_path: String) -> ImageTexture:
 func _kit_scene(id: String) -> Node3D:
 	if not _kit_manifest.has("modules"):
 		return null
-	var kit_dir: String = "res://game/assets/ww1/trench_kit/"
+	var kit_dir: String = "res://game/assets/eras/ww1/trench_kit/"
 	for item in (_kit_manifest["modules"] as Array):
 		var md: Dictionary = item as Dictionary
 		if str(md.get("id", "")) != id:
@@ -209,7 +209,7 @@ func _build_world() -> void:
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky: Sky = Sky.new()
-	var hdr: Texture2D = load("res://game/assets/ww1/terrain/sky_overcast_soil_2k.hdr") as Texture2D
+	var hdr: Texture2D = load("res://game/assets/eras/ww1/terrain/sky_overcast_soil_2k.hdr") as Texture2D
 	if hdr != null:
 		var pano: PanoramaSkyMaterial = PanoramaSkyMaterial.new()
 		pano.panorama = hdr

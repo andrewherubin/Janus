@@ -9,8 +9,8 @@ extends RefCounted
 const TimelineScript = preload("res://game/src/rules/ww1_action_timeline.gd")
 const PoserScript = preload("res://lookdev/integrated_bay/soldier_poser.gd")
 
-const WEAPON_DIR := "res://game/assets/ww1/weapons/"
-const CHAR_DIR := "res://game/assets/ww1/characters/"
+const WEAPON_DIR := "res://game/assets/eras/ww1/weapons/"
+const CHAR_DIR := "res://game/assets/eras/ww1/characters/"
 const TRIGGER_PULL_DEG := 16.0
 const G98_CLIP_LOCAL := Vector3(0.0, 0.040, -0.082)
 const G98_CLIP_STRIP_SIZE := Vector3(0.056, 0.004, 0.012)

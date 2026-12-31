@@ -9,7 +9,7 @@ const TimelineScript = preload("res://game/src/rules/ww1_action_timeline.gd")
 const FeelRigScript = preload("res://lookdev/feel_lab/feel_rig.gd")
 const FeelAudioScript = preload("res://lookdev/feel_lab/feel_audio.gd")
 
-const GRIP_POSES_PATH := "res://game/assets/ww1/characters/grip_poses.json"
+const GRIP_POSES_PATH := "res://game/assets/eras/ww1/characters/grip_poses.json"
 const FRAME := 1.0 / 60.0
 const TELEMETRY_DIR := "res://lookdev/feel_lab/telemetry"
 const STAND_EYE_HEIGHT := 1.60
@@ -193,7 +193,7 @@ func _build_environment() -> void:
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_SKY
 	var sky: Sky = Sky.new()
-	var hdr_path: String = "res://game/assets/ww1/terrain/sky_overcast_soil_2k.hdr"
+	var hdr_path: String = "res://game/assets/eras/ww1/terrain/sky_overcast_soil_2k.hdr"
 	var hdr_tex: Texture2D = null
 	if ResourceLoader.exists(hdr_path):
 		hdr_tex = load(hdr_path) as Texture2D
@@ -383,7 +383,7 @@ func _load_kit_image(res_path: String) -> ImageTexture:
 
 
 func _load_kit_materials() -> void:
-	var kit_dir: String = "res://game/assets/ww1/trench_kit/"
+	var kit_dir: String = "res://game/assets/eras/ww1/trench_kit/"
 	if not FileAccess.file_exists(kit_dir + "manifest.json"):
 		return
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(kit_dir + "manifest.json"))
@@ -412,7 +412,7 @@ func _load_kit_materials() -> void:
 func _kit_scene(id: String) -> Node3D:
 	if not _kit_manifest.has("modules"):
 		return null
-	var kit_dir: String = "res://game/assets/ww1/trench_kit/"
+	var kit_dir: String = "res://game/assets/eras/ww1/trench_kit/"
 	for item in (_kit_manifest["modules"] as Array):
 		var md: Dictionary = item as Dictionary
 		if str(md.get("id", "")) != id:

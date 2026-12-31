@@ -15,7 +15,7 @@ extends Node3D
 ##   --ablate=shadows,strip,water,terrain,volfog,fog,glow   perf ablations
 ## With no args: interactive window, keys 1-4 switch stations, Esc quits.
 
-const TERRAIN_DIR := "res://game/assets/ww1/terrain/"
+const TERRAIN_DIR := "res://game/assets/eras/ww1/terrain/"
 const SHADER_TERRAIN := "res://game/shaders/ww1/terrain_ww1.gdshader"
 const SHADER_WATER := "res://game/shaders/ww1/water_puddle.gdshader"
 const SHADER_SKY_FALLBACK := "res://game/shaders/overcast_sky.gdshader"

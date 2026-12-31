@@ -364,7 +364,7 @@ func _euler_xyz_quat(x_deg: float, y_deg: float, z_deg: float) -> Quaternion:
 	return (qz * qy * qx).normalized()
 
 
-## Apply a grip pose from game/assets/ww1/characters/grip_poses.json.
+## Apply a grip pose from game/assets/eras/ww1/characters/grip_poses.json.
 ## `pose` is one pose dictionary ({"bones": {...}, "wrist_deg": [...]}) or a
 ## full grip_poses.json document plus `pose_name`. `side` ("l"/"r") restricts
 ## the pose to one hand; "" applies both hands listed in the pose.
