@@ -51,7 +51,7 @@ func _ready() -> void:
 func _ensure_imported_models() -> void:
 	# Fresh installs and installs updated by an older updater may not have run
 	# Godot's import step after new OBJ/MTL assets arrived. Import them once.
-	var sentinel := "res://game/assets/ww1/characters/british/british_rifleman_lod0.glb"
+	var sentinel := "res://game/assets/eras/ww1/characters/british/british_rifleman_lod0.glb"
 	if ResourceLoader.exists(sentinel):
 		return
 	if not OS.has_feature("editor"):

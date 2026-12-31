@@ -1364,7 +1364,7 @@ class KitBuilder:
         ]
         kit = {
             "schema": "janus-ww1-pocket-kit-v1",
-            "manifest": "res://game/assets/ww1/trench_kit/manifest.json",
+            "manifest": "res://game/assets/eras/ww1/trench_kit/manifest.json",
             "symmetry": {
                 "transform": "rotate_180_about_y_origin",
                 "map": "(x, y, z) -> (-x, y, -z)",

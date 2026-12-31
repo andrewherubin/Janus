@@ -1,6 +1,6 @@
 # Current State - Janus
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-31
 **Status:** Playable early build. Pure-Python deterministic rules/tooling, a runnable
 Godot 4.8 client (3-tab DEPLOY/MERCENARIES/LAN command shell + WW1 trench mission solo flow +
 real ENet LAN lobby/session flow), committed WW1 bands/art/audio assets, local saves, the
@@ -31,7 +31,10 @@ next-era work/legacy cleanup) remain pending; Gates 1-5 are not signed off.** Th
 legacy WWII mission scene/world (`mission.tscn`, shared 2 km battlefield/POIs,
 `legacy_ww2_*` catalogs/assets) is no longer the default solo mission and remains only for
 the existing ENet LAN co-op path, net-smoke and legacy tests/probes until Phase 4 replaces
-it. Manual interactive/listening/visual/accessibility/touch QA, 2-PC LAN QA, external Gate
+it. **Stream D era-pack move (2026-12-31):** all WW1 data and assets have been reorganized
+from `game/data/ww1/` → `game/data/eras/ww1/` and `game/assets/ww1/` → `game/assets/eras/ww1/`
+for multi-era readiness. Validator/loader path references updated; all static checks pass.
+Manual interactive/listening/visual/accessibility/touch QA, 2-PC LAN QA, external Gate
 review and full multi-era UI/save/extra-era migration remain pending.
 
 ## Overhaul Pass (2026-12-30, branch `task/6f0f3d8c-...`)
@@ -105,7 +108,7 @@ runtime consumption is Phase 3.
   field stores, 1-7 lane/frontage/site scaling, field-mod/contract hard-modifier effects
   (Phase 3); WW1 ENet session protocol v4, per-peer authoritative Section Work state,
   per-peer settlement/reconnect/smokes and replacement of legacy LAN mission scene
-  (Phase 4); tuning/manual interactive+listening+2-PC LAN+reference-GPU QA, next-era
+  (Phase 4) **IMPLEMENTED 2026-12-31**; tuning/manual interactive+listening+2-PC LAN+reference-GPU QA, next-era
   design and legacy cleanup/full UI tokenization (Phase 5). Gates 1-5 remain unsigned.
 
 **Historical note:** chronological feature sections below record earlier implementation

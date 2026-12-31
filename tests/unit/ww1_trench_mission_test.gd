@@ -8,8 +8,8 @@ extends "res://tests/framework/test_case.gd"
 const Rules = preload("res://game/src/rules/ww1_trench_mission_rules.gd")
 const TimelineScript = preload("res://game/src/rules/ww1_action_timeline.gd")
 
-const SECTOR_PATH := "res://game/data/ww1/sector_ancre_juniper.json"
-const MISSIONS_PATH := "res://game/data/ww1/missions_ww1.json"
+const SECTOR_PATH := "res://game/data/eras/ww1/sector_ancre_juniper.json"
+const MISSIONS_PATH := "res://game/data/eras/ww1/missions_ww1.json"
 const ENEMIES_PATH := "res://game/data/enemies.json"
 const BRITISH := "british_commonwealth"
 const GERMAN := "german_empire"
@@ -747,21 +747,21 @@ func test_trench_mission_runtime_files_assets_and_scene_contract() -> void:
 		"res://lookdev/trench_runtime/mission_visual_probe.gd",
 		"res://lookdev/trench_runtime/mission_guidance_probe.gd",
 		"res://lookdev/trench_runtime/mission_reload_probe.gd",
-		"res://game/assets/ww1/animations/ww1_animation_library.res",
-		"res://game/assets/ww1/characters/grip_poses.json",
-		"res://game/assets/ww1/characters/british/british_rifleman_lod0.glb",
-		"res://game/assets/ww1/characters/british/british_rifleman_lod1.glb",
-		"res://game/assets/ww1/characters/british/british_rifleman_lod2.glb",
-		"res://game/assets/ww1/characters/german/german_rifleman_lod0.glb",
-		"res://game/assets/ww1/characters/german/german_rifleman_lod1.glb",
-		"res://game/assets/ww1/characters/german/german_rifleman_lod2.glb",
-		"res://game/assets/ww1/characters/british/british_rifleman_fp_arms.glb",
-		"res://game/assets/ww1/characters/german/german_rifleman_fp_arms.glb",
-		"res://game/assets/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod0.glb",
-		"res://game/assets/ww1/weapons/smle_no1_mk3/smle_no1_mk3_world.glb",
-		"res://game/assets/ww1/weapons/gewehr_98/gewehr_98_lod0.glb",
-		"res://game/assets/ww1/weapons/gewehr_98/gewehr_98_world.glb",
-		"res://game/assets/ww1/audio/ww1_audio_manifest.json",
+		"res://game/assets/eras/ww1/animations/ww1_animation_library.res",
+		"res://game/assets/eras/ww1/characters/grip_poses.json",
+		"res://game/assets/eras/ww1/characters/british/british_rifleman_lod0.glb",
+		"res://game/assets/eras/ww1/characters/british/british_rifleman_lod1.glb",
+		"res://game/assets/eras/ww1/characters/british/british_rifleman_lod2.glb",
+		"res://game/assets/eras/ww1/characters/german/german_rifleman_lod0.glb",
+		"res://game/assets/eras/ww1/characters/german/german_rifleman_lod1.glb",
+		"res://game/assets/eras/ww1/characters/german/german_rifleman_lod2.glb",
+		"res://game/assets/eras/ww1/characters/british/british_rifleman_fp_arms.glb",
+		"res://game/assets/eras/ww1/characters/german/german_rifleman_fp_arms.glb",
+		"res://game/assets/eras/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod0.glb",
+		"res://game/assets/eras/ww1/weapons/smle_no1_mk3/smle_no1_mk3_world.glb",
+		"res://game/assets/eras/ww1/weapons/gewehr_98/gewehr_98_lod0.glb",
+		"res://game/assets/eras/ww1/weapons/gewehr_98/gewehr_98_world.glb",
+		"res://game/assets/eras/ww1/audio/ww1_audio_manifest.json",
 	]:
 		assert_true(FileAccess.file_exists(path), "missing runtime contract file %s" % path)
 	var packed: PackedScene = load("res://game/src/ui/trench_mission.tscn") as PackedScene

@@ -122,13 +122,13 @@ def test_production_registry_resolves_ww1_profile_theme_copy_and_routing() -> No
     with pytest.raises(EraProfileError):
         registry.side("unknown_side")
     assert registry.catalog_path("missions") == "res://game/data/missions.json"
-    assert registry.catalog_path("roles") == "res://game/data/ww1/roles_ww1.json"
+    assert registry.catalog_path("roles") == "res://game/data/eras/ww1/roles_ww1.json"
     with pytest.raises(EraProfileError):
         registry.catalog_path("missing")
-    assert registry.asset_root("characters") == "res://game/assets/ww1/characters/"
+    assert registry.asset_root("characters") == "res://game/assets/eras/ww1/characters/"
     with pytest.raises(EraProfileError):
         registry.asset_root("missing")
-    assert registry.audio_manifest() == "res://game/assets/ww1/audio/ww1_audio_manifest.json"
+    assert registry.audio_manifest() == "res://game/assets/eras/ww1/audio/ww1_audio_manifest.json"
     assert registry.save_config()["expected_schema"] == 4
     assert registry.save_config()["active_era_field"] == "active_era_id"
     assert registry.save_config()["hard_reset_below_schema"] == 4

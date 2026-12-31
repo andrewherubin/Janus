@@ -1093,7 +1093,7 @@ def _sector_scenario(
 ) -> Dict[str, Any]:
     case: Dict[str, Any] = {
         "name": name,
-        "sector_path": "game/data/ww1/sector_ancre_juniper.json",
+        "sector_path": "game/data/eras/ww1/sector_ancre_juniper.json",
         "player_side": player_side,
         "seed": seed,
         "ops": ops,
@@ -1125,7 +1125,7 @@ def _resolved_targets(case: Mapping[str, Any]) -> List[Dict[str, Any]]:
 
 def _full_assault_ops(side: str, seed: int) -> List[Dict[str, Any]]:
     base_case = {
-        "sector_path": "game/data/ww1/sector_ancre_juniper.json",
+        "sector_path": "game/data/eras/ww1/sector_ancre_juniper.json",
         "mission_id": ASSAULT,
         "player_side": side,
         "seed": seed,

@@ -94,7 +94,7 @@ class TestCatalogueTables:
         data = load_era_profiles()["profiles"]["ww1"]["content"]
         import json
         from pathlib import Path
-        file_data = json.loads(Path("game/data/ww1/identity_ww1.json").read_text(encoding="utf-8"))
+        file_data = json.loads(Path("game/data/eras/ww1/identity_ww1.json").read_text(encoding="utf-8"))
         assert file_data["origin_eras"] == list(ORIGIN_ERAS)
         assert file_data["origin_era_labels"] == ORIGIN_ERA_LABELS
         assert tuple(file_data["first_names"]) == FIRST_NAMES

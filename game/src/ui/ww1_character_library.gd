@@ -6,9 +6,9 @@ extends RefCounted
 ## independent of gitignored .import files; a static cache shares the parsed
 ## scenes between previews.
 
-const ASSET_ROOT := "res://game/assets/ww1/characters/"
-const WEAPON_ROOT := "res://game/assets/ww1/weapons/"
-const GRIP_POSES_PATH := "res://game/assets/ww1/characters/grip_poses.json"
+const ASSET_ROOT := "res://game/assets/eras/ww1/characters/"
+const WEAPON_ROOT := "res://game/assets/eras/ww1/weapons/"
+const GRIP_POSES_PATH := "res://game/assets/eras/ww1/characters/grip_poses.json"
 const BRITISH := "british"
 const GERMAN := "german"
 const FACTIONS: Array[String] = [BRITISH, GERMAN]

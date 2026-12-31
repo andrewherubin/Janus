@@ -609,7 +609,7 @@
     "enemy_breach_seconds": 3.0,
     "nml_corridor_own_margin_m": 8.0,
     "nml_corridor_enemy_margin_m": 22.0,
-    "source": "game/data/ww1/sector_ancre_juniper.json (radius_m per node; both sides mirrored), game/data/ww1/missions_ww1.json (spawn_role/extraction_anchor)",
+    "source": "game/data/eras/ww1/sector_ancre_juniper.json (radius_m per node; both sides mirrored), game/data/eras/ww1/missions_ww1.json (spawn_role/extraction_anchor)",
     "spawn_anchor_role": "rear_staging",
     "spawn_behind_front_min_m": 25.0,
     "extraction_anchor_role": "rear_staging",
