@@ -136,10 +136,10 @@ class TestWW1WeaponCatalog:
 
     def test_active_ww1_enemies_cover_role_kits_for_both_sides(self):
         enemies = load_enemies()
-        assert len(enemies) == 8
+        assert len(enemies) == 12
         for side in ("british_commonwealth", "german_empire"):
             roles = {entry["role"] for entry in enemies.values() if entry.get("side") == side}
-            assert roles == {"rifleman", "bomber", "sniper", "signaller"}
+            assert roles == {"rifleman", "bomber", "sniper", "signaller", "sergeant", "mg_gunner"}
         for enemy in enemies.values():
             assert enemy["kit"]
             assert enemy["weapon_id"] in load_weapons()

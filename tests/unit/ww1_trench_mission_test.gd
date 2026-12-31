@@ -168,7 +168,7 @@ func test_player_vitals_damage_ff_bleed_revive_no_regen_snapshot() -> void:
 func test_enemy_rosters_waves_probe_schedule_and_hit_math() -> void:
 	var strong: Array = Rules.defender_archetype_roster("strongpoint", 6)
 	assert_eq(strong.size(), 6)
-	assert_true(strong.has("rifleman") and strong.has("bomber") and strong.has("sniper") and strong.has("signaller"))
+	assert_true(strong.has("rifleman") and strong.has("bomber") and strong.has("sniper") and strong.has("signaller") and strong.has("sergeant") and strong.has("mg_gunner"))
 	var bay: Array = Rules.defender_archetype_roster("fire_bay", 3)
 	assert_eq(bay.size(), 3)
 	assert_eq(str(bay[0]), "rifleman")
@@ -181,6 +181,7 @@ func test_enemy_rosters_waves_probe_schedule_and_hit_math() -> void:
 	var w1: Array = Rules.wave_archetypes(1, 6)
 	assert_eq(w1.size(), 6)
 	assert_true(w1.has("bomber") or w0.has("bomber"))
+	assert_true(w1.has("sergeant") or w1.has("mg_gunner"))
 	var schedule: Array = Rules.defense_probe_schedule()
 	assert_greater_equal(schedule.size(), 4)
 	var roles: Array = []

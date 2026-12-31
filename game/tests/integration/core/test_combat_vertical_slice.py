@@ -45,7 +45,7 @@ class TestContentLoading:
             "pattern_1907_bayonet",
             "trench_club",
         } <= set(content["weapons"])
-        assert len(content["enemies"]) == 8
+        assert len(content["enemies"]) == 12
         assert {"british_rifleman", "german_rifleman"} <= set(content["enemies"])
         assert set(content["maps"]) == {"ancre_trois_tilleuls"}
         assert set(content["missions"]) == {"ww1_over_the_top", "ww1_stand_to"}

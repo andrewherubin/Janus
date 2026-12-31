@@ -22,7 +22,7 @@ WEATHER_PRESET_IDS = {
 ACTIVE_ERA = "ww1"
 WEAPON_TYPES = {"rifle", "pistol", "shotgun", "machine_gun", "throwable", "melee"}
 ENEMY_SIDES = {"british_commonwealth", "german_empire"}
-ENEMY_ROLES = {"rifleman", "bomber", "sniper", "signaller"}
+ENEMY_ROLES = {"rifleman", "bomber", "sniper", "signaller", "sergeant", "mg_gunner"}
 SITE_PROFILES = {"village", "strongpoint", "depot", "farmstead"}
 LANDMARK_KINDS = {
     "checkpoint",

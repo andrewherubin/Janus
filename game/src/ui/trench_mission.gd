@@ -1225,7 +1225,31 @@ func _terrain_cover_at(pos: Vector3) -> float:
 		var h: float = field.ground_height(pos.x + off.x, pos.z + off.y)
 		if h - y > max_rise:
 			max_rise = h - y
-	return clampf(max_rise / 1.5, 0.0, 1.0)
+	var terrain_cover: float = clampf(max_rise / 1.5, 0.0, 1.0)
+	# Also measure cover from nearby kit colliders (sandbags, crates, barrels, etc.)
+	# Sample kit height at the position and at offsets to get a cover contribution
+	var kit_cover: float = 0.0
+	if kit_colliders != null:
+		# Measure kit support height at the position (eye level reference ~1.45m)
+		var eye_y: float = pos.y + 1.45
+		var kit_top: float = kit_colliders.support_height(pos.x, pos.z, eye_y, 0.22)
+		if kit_top > pos.y + 0.1:
+			# Kit rises above ground; compute how much it shields eye height
+			var kit_rise: float = clampf((kit_top - pos.y) / 1.5, 0.0, 1.0)
+			kit_cover = kit_rise
+		# Also sample at cardinal offsets to catch nearby tall kit (walls, crates)
+		var kit_offs: Array = [Vector2(1.2, 0.0), Vector2(-1.2, 0.0), Vector2(0.0, 1.2), Vector2(0.0, -1.2)]
+		var max_kit_off: float = 0.0
+		for koff in kit_offs:
+			var koff_top: float = kit_colliders.support_height(pos.x + koff.x, pos.z + koff.y, eye_y, 0.22)
+			if koff_top > pos.y + 0.1:
+				var off_rise: float = clampf((koff_top - pos.y) / 1.8, 0.0, 1.0)
+				if off_rise > max_kit_off:
+					max_kit_off = off_rise
+		kit_cover = maxf(kit_cover, max_kit_off * 0.85)
+	# Combine terrain and kit cover, clamped to [0,1]
+	# Weight kit cover moderately so terrain remains dominant but kit matters
+	return clampf(max(terrain_cover, kit_cover * 0.7), 0.0, 1.0)
 
 
 func _is_exposed_pos(pos: Vector3) -> bool:
@@ -2367,6 +2391,32 @@ func _can_player_move(old_x: float, old_z: float, new_x: float, new_z: float) ->
 	return true
 
 
+func _enemy_can_move_through_wire(from_xz: Vector2, to_xz: Vector2) -> bool:
+	## Check if an enemy can move between two points without crossing intact wire.
+	## Mirrors _can_player_move but tuned for enemy capsule radius.
+	if _wire_world.is_empty():
+		return true
+	for wid_v in _wire_world.keys():
+		var wid: String = str(wid_v)
+		var wd: Dictionary = _wire_world[wid] as Dictionary
+		var pts: Array = wd["points"] as Array
+		for i in range(pts.size() - 1):
+			var hit: Variant = _segments_intersect(from_xz, to_xz, pts[i] as Vector2, pts[i + 1] as Vector2)
+			if hit == null:
+				continue
+			var st: String = str(state.wire_states.get(wid, ""))
+			if st == "open":
+				break
+			if st == "pending" or st == "intact":
+				return false
+			var point: Vector2 = (hit as Dictionary)["point"] as Vector2
+			var gap_center: Vector2 = wd.get("gap_center", Vector2.ZERO) as Vector2
+			if point.distance_to(gap_center) <= float(wd.get("gap_half", 4.0)) + 0.5:
+				break
+			return false
+	return true
+
+
 func _refresh_wire_open_states_from_state() -> void:
 	for wid_v in _wire_world.keys():
 		var wid: String = str(wid_v)
@@ -2977,11 +3027,18 @@ func _has_los(from_pos: Vector3, to_pos: Vector3) -> bool:
 	var dir: Vector3 = delta / dist
 	var step: float = 2.0
 	var t: float = step
+	# Check terrain first (existing behaviour)
 	while t < dist - 0.5:
 		var p: Vector3 = from_pos + dir * t
 		if field.ground_height(p.x, p.z) > p.y + 0.18:
 			return false
 		t += step
+	# Also check kit colliders (sandbags, crates, revetments, etc.)
+	# Use a small radius appropriate for bullet LOS (matches projectile sweep)
+	if kit_colliders != null:
+		var kit_t: float = kit_colliders.segment_blocked_t(from_pos, to_pos, 0.015)
+		if kit_t >= 0.0 and kit_t < 1.0:
+			return false
 	return true
 
 
@@ -3177,6 +3234,25 @@ func _update_enemies(delta: float) -> void:
 				var nx: float = clampf(pos.x + dir2.x * step_len, Rules.ARENA_MIN_X, Rules.ARENA_MAX_X)
 				var nz: float = clampf(pos.z + dir2.y * step_len, Rules.ARENA_MIN_Z, Rules.ARENA_MAX_Z)
 				var ng: float = field.ground_height(nx, nz)
+				# Check kit collider collision (enemy capsule radius ~0.4 m, similar to player)
+				var kit_blocked: bool = false
+				if kit_colliders != null:
+					# Test the step segment for kit collision
+					var kit_t: float = kit_colliders.segment_blocked_t(
+						Vector3(pos.x, pos.y, pos.z),
+						Vector3(nx, pos.y, nz),
+						0.4
+					)
+					if kit_t >= 0.0 and kit_t < 1.0:
+						kit_blocked = true
+					# Also test vertical overlap at candidate position
+					if not kit_blocked:
+						kit_blocked = kit_colliders.overlaps_capsule(nx, nz, ng, 1.6, 0.4)
+				# Check wire belt collision (enemies cannot cross intact wire except through gaps)
+				var wire_blocked: bool = false
+				if not kit_blocked and not _wire_world.is_empty():
+					if not _enemy_can_move_through_wire(Vector2(pos.x, pos.z), Vector2(nx, nz)):
+						wire_blocked = true
 				var next_cover: float = _terrain_cover_at(Vector3(nx, ng, nz))
 				var entering_open: bool = (not enemy_exposed) and next_cover < ENEMY_EXPOSED_COVER_MAX
 				if entering_open and exposed_runners >= MAX_EXPOSED_ADVANCERS:
@@ -3185,7 +3261,11 @@ func _update_enemies(delta: float) -> void:
 					crouch_target = 0.72
 					if los and flat_dist <= 60.0:
 						aiming = true
-				elif ng - pos.y <= 0.75:
+				elif kit_blocked or wire_blocked or ng - pos.y > 0.75:
+					# Blocked by kit collider, wire belt, or steep ground step — hold position
+					move_speed_target = 0.0
+					crouch_target = 0.55 if enemy_exposed else crouch_target
+				else:
 					move_speed_target = speed_now
 					if enemy_exposed:
 						crouch_target = 0.55

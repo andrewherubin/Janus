@@ -900,7 +900,7 @@ class TestMissionBindingValidation:
         assert len(content["maps"]["ancre_trois_tilleuls"]["sites"]) == 1
         assert set(content["missions"]) == {"ww1_over_the_top", "ww1_stand_to"}
         assert len(content["weapons"]) == 10
-        assert len(content["enemies"]) == 8
+        assert len(content["enemies"]) == 12
 
 
 
