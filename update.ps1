@@ -17,7 +17,7 @@ param(
     [string]$ProjectRoot = "",
     [string]$ReleaseBaseUrl = "https://github.com/andrewherubin/Janus/releases/download",
     [string]$MainArchiveUrl = "https://github.com/andrewherubin/Janus/archive/refs/heads/main.zip",
-    [string]$RemoteVersionUrl = "https://raw.githubusercontent.com/andrewherubin/Janus/main/VERSION"
+    [string]$RemoteVersionUrl = "https://api.github.com/repos/andrewherubin/Janus/releases/latest"
 )
 
 $ErrorActionPreference = "Stop"
@@ -231,6 +231,18 @@ function Get-LocalVersion([string]$Root) {
     } catch {
         return ""
     }
+}
+
+function ConvertFrom-ReleaseMetadata([string]$ResponseText) {
+    if (-not $ResponseText) { return "" }
+    $match = [regex]::Match($ResponseText, '"tag_name"\s*:\s*"v?([^"]+)"')
+    if ($match.Success) { return $match.Groups[1].Value.Trim() }
+    $trimmed = $ResponseText.Trim()
+    if ($trimmed -match '^v?[0-9A-Za-z][0-9A-Za-z._+-]*$') {
+        if ($trimmed.StartsWith("v")) { return $trimmed.Substring(1) }
+        return $trimmed
+    }
+    return ""
 }
 
 function Get-Sha256Hex([string]$Path) {
@@ -586,7 +598,8 @@ function Apply-FallbackMainArchive {
     param(
         [string]$ArchiveUrl,
         [string]$TargetRoot,
-        [string]$TempRoot
+        [string]$TempRoot,
+        [string]$Version = ""
     )
     $tempZip = Join-Path $TempRoot "Janus-main-fallback.zip"
     $tempExtract = Join-Path $TempRoot "fallback-extract"
@@ -602,6 +615,12 @@ function Apply-FallbackMainArchive {
     try {
         Write-Step "Applying update..." 70
         Copy-Tree -Source $source -Dest $TargetRoot -Transaction $transaction
+        if ($Version) {
+            $versionPath = Join-Path $TargetRoot "VERSION"
+            Backup-TargetFile $transaction $TargetRoot "VERSION"
+            $encoding = New-Object System.Text.UTF8Encoding($false)
+            [System.IO.File]::WriteAllText($versionPath, $Version + "`n", $encoding)
+        }
         Write-Ok "Files updated (main archive fallback; no checksum available)" 82
         return $transaction
     } catch {
@@ -712,7 +731,10 @@ if ($CheckOnly) {
     $remoteVersion = ""
     $versionError = ""
     try {
-        $remoteVersion = (Get-RemoteText $RemoteVersionUrl 8).Trim()
+        $remoteVersion = ConvertFrom-ReleaseMetadata (Get-RemoteText $RemoteVersionUrl 8)
+        if (-not $remoteVersion) {
+            throw "Latest release metadata did not contain a tag_name."
+        }
     } catch {
         $remoteVersion = ""
         $versionError = $_.Exception.Message
@@ -768,7 +790,7 @@ Write-Status "start" "Starting update..." "running" @{ progress = 2 }
 $localVersion = Get-LocalVersion $repoRoot
 $remoteVersion = ""
 try {
-    $remoteVersion = (Get-RemoteText $RemoteVersionUrl 8).Trim()
+    $remoteVersion = ConvertFrom-ReleaseMetadata (Get-RemoteText $RemoteVersionUrl 8)
 } catch {
     $remoteVersion = ""
 }
@@ -796,7 +818,8 @@ function Test-UpdaterGeneratedDirtyPath([string]$PathValue) {
         '^update\.cmd$',
         '^update\.ps1$',
         '^install\.cmd$',
-        '^install\.ps1$'
+        '^install\.ps1$',
+        '^VERSION$'
     )
     foreach ($pattern in $allowed) {
         if ($normalized -match $pattern) { return $true }
@@ -879,7 +902,7 @@ try {
             } else {
                 Write-Warn "git pull failed (local changes or conflict). Falling back to main archive overlay without resetting git..." 20
             }
-            $transaction = Apply-FallbackMainArchive -ArchiveUrl $MainArchiveUrl -TargetRoot $repoRoot -TempRoot $tempRoot
+            $transaction = Apply-FallbackMainArchive -ArchiveUrl $MainArchiveUrl -TargetRoot $repoRoot -TempRoot $tempRoot -Version $remoteVersion
             $didUpdate = $true
             $updateSource = "main_archive_fallback"
         }
@@ -887,7 +910,7 @@ try {
         if ($hasGit -and $gitDirty) {
             Write-Warn "Local changes present (-Force): applying main archive overlay without resetting git..." 20
         }
-        $transaction = Apply-FallbackMainArchive -ArchiveUrl $MainArchiveUrl -TargetRoot $repoRoot -TempRoot $tempRoot
+        $transaction = Apply-FallbackMainArchive -ArchiveUrl $MainArchiveUrl -TargetRoot $repoRoot -TempRoot $tempRoot -Version $remoteVersion
         $didUpdate = $true
         $updateSource = "main_archive_fallback"
     }

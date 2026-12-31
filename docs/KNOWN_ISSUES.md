@@ -1,8 +1,11 @@
 # Known Issues and Limitations (Current Early Playtest Build)
 
-**Build:** `0.1.0-playtest.19` (see `VERSION`; the Boot screen shows the
-version and short git SHA when available)
-**Last updated:** 2026-12-28
+**Build:** latest auto-published release (see
+[GitHub Releases](https://github.com/andrewherubin/Janus/releases/latest); the
+Boot screen shows the generated build version and short git SHA when available;
+release versions are derived from git tags and are not stored in repository
+files)
+**Last updated:** 2026-12-30
 **Source of truth for implemented status:** `docs/context/CURRENT_STATE.md`.
 
 This build is an **early playtest slice**, not a complete V1 release. It is
@@ -201,13 +204,15 @@ playable solo and over local ENet LAN, but the following gaps are known.
   and rollback are implemented and locally tested. Versioned release assets are
   now published automatically on merge to `main` when all CI checks pass (the
   `release` job in `.github/workflows/ci.yml`), so the verified update/install
-  path is available for `v<VERSION>` tags. The job retries transient GitHub API
-  errors (such as an intermittent HTTP 500 while publishing) with backoff before
-  failing. Each release gets a fresh incrementing tag: the `release` job
-  auto-increments the playtest suffix of `VERSION` on every merge to `main` and
-  commits the bump back (`[skip ci]`); if `v<VERSION>` already exists (a
-  concurrent merge published it) the job skips publishing with a notice rather
-  than overwriting it. Still pending: a clean-PC installer
+  path is available for `v<version>` tags. No release version is stored in
+  project files: each merge derives the next playtest suffix from the highest
+  existing release tag (`tools/release_version.py`), builds the package with a
+  generated `VERSION`, and never commits to `main`. The updater/installer
+  resolve the latest release tag from the GitHub Releases API
+  (`releases/latest`). The job retries transient GitHub API errors (such as an
+  intermittent HTTP 500 while publishing) with backoff before failing. If a
+  concurrent merge already published the derived tag, the job skips publishing
+  with a notice rather than overwriting it. Still pending: a clean-PC installer
   smoke, a full self-update + auto-relaunch smoke against an installed copy, and
   uninstaller/repair flows. If no versioned release asset is published for a
   given version, the installer/updater falls back to the unverified `main`
@@ -296,7 +301,7 @@ playable solo and over local ENet LAN, but the following gaps are known.
 
 ## Reporting bugs
 
-Open a GitHub issue with build `VERSION`/SHA, solo or LAN context, steps,
+Open a GitHub issue with build version/SHA, solo or LAN context, steps,
 expected vs actual, screenshots/video if possible, and local diagnostics
 (`python tools/playtest_check.py save --json` or a `--backup-out` folder).
 See `docs/PLAYTEST.md` for the full manual QA checklist.

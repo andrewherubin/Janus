@@ -1,6 +1,9 @@
 # Janus Playtest Guide (Windows Early Build)
 
-**Current build:** `0.1.0-playtest.19` (`VERSION` file)
+**Current build:** latest auto-published release (see
+[GitHub Releases](https://github.com/andrewherubin/Janus/releases/latest);
+release versions are derived from git tags at publish time and are not stored
+in repository files - release packages include a generated `VERSION` file)
 **Status:** Early playtest slice; not feature-complete V1. See
 [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md) for the canonical gap list and
 [`context/CURRENT_STATE.md`](context/CURRENT_STATE.md) for the source-of-truth
@@ -35,7 +38,8 @@ storage, or telemetry.
    with spaces or non-ASCII characters are supported; include that scenario
    in manual QA when possible.
 3. The installer:
-   - looks up the current `VERSION` from the repository;
+   - resolves the latest published release tag from the GitHub Releases API
+     (`releases/latest`);
    - prefers the checksum-verified versioned release package
      (`Janus-<version>.zip` + `Janus-<version>.json` + `SHA256SUMS.txt`) when
      that release has been published;
@@ -57,10 +61,14 @@ storage, or telemetry.
 
 1. On the Boot screen, click **Check for Updates** first.
    - The check runs asynchronously via hidden PowerShell (`update.ps1
-     -CheckOnly`), compares `VERSION` plus git commits for git installs, and
-     reports checking / up-to-date / update-available / error states.
+     -CheckOnly`), looks up the latest release tag from the GitHub Releases
+     API, compares the installed generated `VERSION` (plus git commits for git
+     installs), and reports checking / up-to-date / update-available / error
+     states.
    - **Update & Restart** stays disabled until an update is available.
-   - The version line shows `VERSION` and the short git SHA when available.
+   - The version line shows the installed version (or `dev` in a source
+     checkout without a generated `VERSION`) and the short git SHA when
+     available.
 2. Click **Update & Restart** when enabled.
    - Progress shows download MB/percent, extracting, verifying, applying, and
      importing stages.
@@ -71,8 +79,10 @@ storage, or telemetry.
      the boot screen.
    - If no versioned release asset is available, git installs use
      `git pull --ff-only` (no `git reset --hard`); zip installs or failed
-     pulls use the documented main-archive fallback with backup/rollback. The
-     fallback has **no archive checksum** and is clearly reported.
+     pulls use the documented main-archive fallback with backup/rollback (and
+     stamp the resolved release version into the installed `VERSION` when
+     available). The fallback has **no archive checksum** and is clearly
+     reported.
    - Local changes in a git checkout cancel the update unless you explicitly
      run `update.cmd -Force`; even then the updater never runs `git reset
      --hard` and backs up overwritten files.
@@ -237,8 +247,9 @@ running.
 
 ## Manual QA checklists
 
-These items cannot be fully automated and need a human pass. Record build
-`VERSION`/SHA and steps with any failure.
+These items cannot be fully automated and need a human pass. Record the build
+version (generated `VERSION` in release packages; `dev` in source checkouts)
+and short git SHA with any failure.
 
 ### 0. First-run onboarding and profile UX
 
@@ -418,7 +429,8 @@ These items cannot be fully automated and need a human pass. Record build
 
 ### 5. 2-PC LAN co-op (manual sign-off required)
 
-- [ ] Two physical PCs on the same LAN run the same `VERSION`: host session,
+- [ ] Two physical PCs on the same LAN run the same build version/`VERSION`
+      (release packages include generated `VERSION`): host session,
       join by host IP/port 7000, both lock in, host starts.
 - [ ] Host sees copyable address; both see player list/ready/version chips;
       wrong-version client and a post-start late join are rejected with clear
@@ -488,7 +500,8 @@ volume/mute persistence; check the log for audio/import warnings. Record
 
 Please include:
 
-- Build `VERSION` and short git SHA (shown on Boot screen and in `VERSION`).
+- Build version (shown on Boot screen; generated `VERSION` in installed
+  releases, `dev` in source checkouts) and short git SHA.
 - What you did (solo or LAN; mission/POI; controls/settings).
 - What happened vs expected; screenshots/video if possible.
 - Save/local diagnostics path and contents when relevant:

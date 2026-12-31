@@ -405,6 +405,10 @@ def run_checks(
             "--out-dir",
             release_out,
         ]
+        try:
+            build_release.read_version(root)
+        except build_release.ReleaseError:
+            build_cmd += ["--version", "0.0.0-local"]
         build_result = run_gate("release build", build_cmd, root, execute=execute, print_fn=print_fn)
         results.append(build_result)
         if build_result.status == "PASS":
@@ -520,16 +524,19 @@ def _print_save_command(args: argparse.Namespace) -> int:
 def _print_release_command(args: argparse.Namespace) -> int:
     repo_root = Path(args.repo_root).resolve()
     out_dir = Path(args.out_dir) if args.out_dir else None
+    version = getattr(args, "version", None)
     try:
         if args.verify:
-            manifest = build_release.verify_release(repo_root, out_dir)
+            manifest = build_release.verify_release(repo_root, out_dir, version_override=version)
             print(
                 f"PASS release verification version={manifest['version']} "
                 f"files={manifest['file_count']}"
             )
             return 0
-        artifacts = build_release.build_release(repo_root, out_dir)
-        manifest = build_release.verify_release(repo_root, artifacts.out_dir)
+        artifacts = build_release.build_release(repo_root, out_dir, version_override=version)
+        manifest = build_release.verify_release(
+            repo_root, artifacts.out_dir, version_override=version
+        )
         print(
             f"PASS release build+verify version={manifest['version']} "
             f"package={artifacts.package_path.name} files={manifest['file_count']} "
@@ -578,6 +585,11 @@ def build_parser() -> argparse.ArgumentParser:
     release = subparsers.add_parser("release", help="Build or verify versioned release artifacts")
     release.add_argument("--repo-root", default=str(REPO_ROOT))
     release.add_argument("--out-dir", default=None)
+    release.add_argument(
+        "--version",
+        default=None,
+        help="Release version (defaults to repo VERSION or latest release tag)",
+    )
     release.add_argument("--verify", action="store_true", help="Verify existing artifacts instead of building")
     release.set_defaults(handler=_print_release_command)
 

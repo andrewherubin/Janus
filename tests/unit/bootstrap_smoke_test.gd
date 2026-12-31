@@ -19,16 +19,6 @@ func test_boot_scene_loads() -> void:
 	instance.free()
 
 
-func test_version_file_exists() -> void:
-	var version_path := ProjectSettings.globalize_path("res://VERSION")
-	assert_true(FileAccess.file_exists(version_path), "VERSION file should exist at repo root")
-	var file := FileAccess.open(version_path, FileAccess.READ)
-	assert_is_not_null(file)
-	var text := file.get_as_text().strip_edges()
-	file.close()
-	assert_false(text.is_empty(), "VERSION file should not be empty")
-
-
 func test_project_icon_is_usable_brand_logo() -> void:
 	assert_eq(str(ProjectSettings.get_setting("application/config/icon")), "res://game/assets/logo.svg")
 	var icon: Texture2D = load("res://game/assets/logo.svg") as Texture2D

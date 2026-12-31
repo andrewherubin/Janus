@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      base_version:
+        description: "Optional base version to seed (for example 0.2.0); defaults to the highest tagged base"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -13,7 +18,9 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs, but queue main runs so every merge completes its
+  # auto-release instead of being cancelled by a later merge.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   static:
@@ -38,8 +45,8 @@ jobs:
 
       - name: Build and verify versioned release package
         run: |
-          python tools/build_release.py --out-dir dist
-          python tools/build_release.py --out-dir dist --verify
+          python tools/build_release.py --out-dir dist --version 0.0.0-ci
+          python tools/build_release.py --out-dir dist --verify --version 0.0.0-ci
 
   coverage:
     name: Python tests + coverage gate (95% branch)
@@ -176,70 +183,26 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.13'
 
-      - name: Auto-increment VERSION for release
+      - name: Derive next release version from tags
         env:
-          GH_TOKEN: ${{ github.token }}
+          BASE_VERSION: ${{ github.event.inputs.base_version }}
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git fetch origin main
-          git checkout main
-
-          CURRENT="$(tr -d '[:space:]' < VERSION)"
-          case "$CURRENT" in
-            *.playtest.*)
-              BASE="${CURRENT%.playtest.*}"
-              SUFFIX="${CURRENT##*.playtest.}"
-              if [[ ! "$SUFFIX" =~ ^[0-9]+$ ]]; then
-                echo "::error::VERSION playtest suffix is not numeric: $CURRENT"
-                exit 1
-              fi
-              ;;
-            *)
-              echo "::error::VERSION $CURRENT is not in <base>.playtest.<N> form; cannot auto-increment"
-              exit 1
-              ;;
-          esac
-
-          NEXT_N=$((SUFFIX + 1))
-          NEXT="${BASE}.playtest.${NEXT_N}"
-
-          # Bump and push with rebase retry so concurrent merges never produce
-          # duplicate tags. The bump commit carries [skip ci] so it does not
-          # retrench the release job.
-          for attempt in $(seq 1 6); do
-            printf '%s\n' "$NEXT" > VERSION
-            git add VERSION
-            git commit -q -m "chore: bump VERSION to $NEXT for auto-release [skip ci]" \
-              || echo "::notice::VERSION already at $NEXT (nothing to commit)."
-            if git push origin main; then
-              break
-            fi
-            if [ "$attempt" -ge 6 ]; then
-              echo "::error::failed to push VERSION bump after retries"
-              exit 1
-            fi
-            git pull --rebase origin main
-            CURRENT="$(tr -d '[:space:]' < VERSION)"
-            if [ "$CURRENT" = "$NEXT" ]; then
-              echo "::notice::VERSION already at $NEXT after rebase; using existing tag."
-              break
-            fi
-            BASE="${CURRENT%.playtest.*}"
-            SUFFIX="${CURRENT##*.playtest.}"
-            NEXT_N=$((SUFFIX + 1))
-            NEXT="${BASE}.playtest.${NEXT_N}"
-          done
-
-          echo "VERSION=$NEXT" >> $GITHUB_ENV
-          echo "::notice::Auto-incremented VERSION $CURRENT -> $NEXT"
+          ARGS=(--next)
+          if [ -n "${BASE_VERSION:-}" ]; then
+            ARGS+=(--base "${BASE_VERSION}")
+          fi
+          VERSION="$(python tools/release_version.py "${ARGS[@]}")"
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "::notice::Derived next release version from tags: ${VERSION}"
 
       - name: Build versioned release artifacts
         run: python tools/build_release.py --out-dir dist --version "${VERSION}"
@@ -289,8 +252,9 @@ jobs:
             done
           }
 
-          # VERSION is auto-incremented above, so the tag should be fresh. If a
-          # concurrent merge already published it, skip instead of overwriting.
+          # The version was derived from the highest existing release tag, so
+          # the tag should be fresh. If a concurrent merge already published
+          # it, skip instead of overwriting. Nothing is committed back to main.
           if gh_retry_transient gh release view "${TAG}" >/dev/null; then
             echo "::notice::Release tag ${TAG} already exists (concurrent merge published it); skipping publish. Published releases are never overwritten."
             exit 0

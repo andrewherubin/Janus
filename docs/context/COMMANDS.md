@@ -127,13 +127,18 @@ python tools/dev.py godot-test --godot $env:GODOT_BIN
 ## Release Packaging and Verification
 
 ```bash
-python tools/build_release.py
-python tools/build_release.py --repo-root . --out-dir dist
-python tools/build_release.py --repo-root . --out-dir dist --verify
+python tools/release_version.py --next
+python tools/build_release.py --version "$(python tools/release_version.py --next)"
+python tools/build_release.py --repo-root . --out-dir dist --version 0.1.0-playtest.19
+python tools/build_release.py --repo-root . --out-dir dist --verify --version 0.1.0-playtest.19
 ```
 
-Stdlib-only and offline. Reads `VERSION` without editing it and writes into
-`dist/` by default (gitignored):
+Stdlib-only and offline. No release version is stored in repository files:
+CI derives the next version from `v<base>-playtest.<N>` tags with
+`tools/release_version.py --next` and passes `--version`. `build_release.py`
+also accepts `--version` directly, falls back to the latest release tag when
+`VERSION` is absent, and injects a generated `VERSION` into the package. It
+writes into `dist/` by default (gitignored):
 
 - `Janus-<version>.zip` - deterministic Windows release archive (sorted entries,
   fixed `1980-01-01` timestamps/permissions/mode, deflate level 9, LF-safe
@@ -152,10 +157,10 @@ Stdlib-only and offline. Reads `VERSION` without editing it and writes into
 `--verify` recomputes checksums, checks the manifest schema and package
 identity, validates deterministic ZIP metadata, confirms every archive entry
 matches the manifest file list/size/hash, and checks the packaged `VERSION`
-matches the repository `VERSION`. Any tampering or missing artifact exits
-non-zero.
+matches the release version. Any tampering or missing artifact exits non-zero.
 
-`update.ps1` and `tools/installer/Installer.cs` prefer the corresponding
+`update.ps1` and `tools/installer/Installer.cs` resolve the latest release tag
+from the GitHub Releases API (`releases/latest`) and prefer the corresponding
 versioned release asset URLs
 (`https://github.com/andrewherubin/Janus/releases/download/v<version>/...`),
 verify the package/manifest checksums and manifest metadata, back up

@@ -478,7 +478,7 @@ def test_manifest_schema_and_source_state_validation(tmp_path):
 
     _check_variant(lambda m: m.update(schema_version=2), "unsupported manifest schema_version")
     _check_variant(lambda m: m.update(format="other"), "unexpected manifest format")
-    _check_variant(lambda m: m.update(version="9.9.9"), "does not match VERSION")
+    _check_variant(lambda m: m.update(version="9.9.9"), "does not match release version")
     _check_variant(lambda m: m.update(reproducible=False), "reproducible=true")
     _check_variant(lambda m: m.update(archive_timestamp="now"), "archive_timestamp")
     _check_variant(
@@ -536,3 +536,75 @@ def test_manifest_schema_and_source_state_validation(tmp_path):
     )
     with pytest.raises(release.ReleaseError, match="must cover exactly"):
         release.verify_release(repo, coverage_out)
+
+
+def test_build_release_injects_generated_version_without_repo_version_file(tmp_path, capsys):
+    repo = _make_repo(tmp_path, "no-version")
+    (repo / "VERSION").unlink()
+    out_dir = tmp_path / "generated-version-out"
+
+    artifacts = release.build_release(repo, out_dir, version_override=VERSION)
+
+    assert artifacts.version == VERSION
+    assert artifacts.package_path.name == f"Janus-{VERSION}.zip"
+    manifest_paths = [record["path"] for record in artifacts.manifest["files"]]
+    assert "VERSION" in manifest_paths
+    version_record = next(
+        record for record in artifacts.manifest["files"] if record["path"] == "VERSION"
+    )
+    assert version_record["size"] == len((VERSION + "\n").encode("utf-8"))
+    with zipfile.ZipFile(artifacts.package_path) as archive:
+        assert archive.read("VERSION").decode("utf-8") == VERSION + "\n"
+    assert release.verify_release(repo, out_dir, version_override=VERSION)["version"] == VERSION
+
+    cli_out = tmp_path / "generated-version-cli"
+    assert (
+        release.main(
+            [
+                "--repo-root",
+                str(repo),
+                "--out-dir",
+                str(cli_out),
+                "--version",
+                VERSION,
+            ]
+        )
+        == 0
+    )
+    assert f"version={VERSION}" in capsys.readouterr().out
+    assert (
+        release.main(
+            [
+                "--repo-root",
+                str(repo),
+                "--out-dir",
+                str(cli_out),
+                "--verify",
+                "--version",
+                VERSION,
+            ]
+        )
+        == 0
+    )
+    assert f"version={VERSION}" in capsys.readouterr().out
+    with pytest.raises(release.ReleaseError, match="VERSION file not found"):
+        release.verify_release(repo, cli_out)
+
+
+def test_build_release_falls_back_to_latest_release_tag(tmp_path):
+    repo = tmp_path / "tagged"
+    repo.mkdir()
+    _write(repo / "project.godot", "config_version=5\n")
+    _write(repo / "README.md", "# Janus\n")
+    _init_git_repo(repo, ["project.godot", "README.md"])
+    _git(repo, "tag", "v1.4.0-playtest.2")
+    _git(repo, "tag", "v1.4.0-playtest.5")
+    _git(repo, "tag", "not-a-release")
+
+    out_dir = tmp_path / "tag-fallback-out"
+    artifacts = release.build_release(repo, out_dir)
+
+    assert artifacts.version == "1.4.0-playtest.5"
+    assert (out_dir / "Janus-1.4.0-playtest.5.zip").is_file()
+    assert release.verify_release(repo, out_dir)["version"] == "1.4.0-playtest.5"
+    assert release.read_version(repo, "2.0.0-rc.1") == "2.0.0-rc.1"

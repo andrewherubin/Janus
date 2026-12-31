@@ -16,7 +16,7 @@ class Installer {
     const string GodotUrl = "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip";
     const string GodotExeName = "Godot_v4.8-stable_win64.exe";
     const string MainArchiveUrl = "https://github.com/andrewherubin/Janus/archive/refs/heads/main.zip";
-    const string RawVersionUrl = "https://raw.githubusercontent.com/andrewherubin/Janus/main/VERSION";
+    const string LatestReleaseUrl = "https://api.github.com/repos/andrewherubin/Janus/releases/latest";
     const string ReleaseBaseUrl = "https://github.com/andrewherubin/Janus/releases/download";
 
     static int Main(string[] args) {
@@ -95,12 +95,12 @@ class Installer {
     static bool TryInstallFromRelease(string target) {
         string version = "";
         try {
-            version = (FetchText(RawVersionUrl) ?? "").Trim();
+            version = ParseReleaseVersion(FetchText(LatestReleaseUrl) ?? "");
         } catch {
             version = "";
         }
         if (version.Length == 0) {
-            Console.WriteLine("  Could not read remote VERSION for release lookup.");
+            Console.WriteLine("  Could not read latest release version for release lookup.");
             return false;
         }
         string baseUrl = ReleaseBaseUrl + "/v" + version;
@@ -206,6 +206,17 @@ class Installer {
             wc.Headers.Add("User-Agent", "Janus-Setup");
             return wc.DownloadString(url);
         }
+    }
+
+    static string ParseReleaseVersion(string responseText) {
+        if (string.IsNullOrEmpty(responseText)) return "";
+        Match match = Regex.Match(responseText, "\"tag_name\"\\s*:\\s*\"v?([^\"]+)\"");
+        if (match.Success) return match.Groups[1].Value.Trim();
+        string trimmed = responseText.Trim();
+        if (Regex.IsMatch(trimmed, "^v?[0-9A-Za-z][0-9A-Za-z._+-]*$")) {
+            return trimmed.StartsWith("v") ? trimmed.Substring(1) : trimmed;
+        }
+        return "";
     }
 
     static bool IsNotFound(WebException ex) {

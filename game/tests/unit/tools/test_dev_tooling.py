@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,6 +16,7 @@ if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
 import dev  # noqa: E402
+import release_version  # noqa: E402
 import test_impact as impact  # noqa: E402
 import test_shards as shards  # noqa: E402
 
@@ -531,20 +533,74 @@ def test_ci_runs_full_python_suite_once_under_coverage():
     assert "python tools/dev.py net-smoke --auto --mode mission" in ci
 
 
-def test_release_job_auto_increments_version_on_main_merge():
+def test_release_version_increments_highest_playtest_tag():
+    assert release_version.next_release_version([]) == "0.1.0-playtest.1"
+    assert (
+        release_version.next_release_version(
+            [
+                "v0.1.0-playtest.16",
+                "v0.1.0-playtest.18",
+                "v0.1.0-playtest.17",
+                "not-a-release",
+                "v9.9.9",
+            ]
+        )
+        == "0.1.0-playtest.19"
+    )
+    assert release_version.next_release_version(["v0.2.0-playtest.2"]) == "0.2.0-playtest.3"
+    assert (
+        release_version.next_release_version(
+            ["v0.1.0-playtest.9", "v0.2.0-playtest.1"]
+        )
+        == "0.2.0-playtest.2"
+    )
+    assert (
+        release_version.next_release_version(
+            ["v0.1.0-playtest.4", "v0.2.0-playtest.1"], base="0.3.0"
+        )
+        == "0.3.0-playtest.1"
+    )
+    assert release_version.next_release_version(["v0.2.0-playtest.1"], base="0.2.0") == "0.2.0-playtest.2"
+    assert release_version.next_release_tag(["v0.1.0-playtest.18"]) == "v0.1.0-playtest.19"
+    assert release_version.latest_release_version(["v0.1.0-playtest.18", "v0.2.0-playtest.1"]) == "0.2.0-playtest.1"
+    assert release_version.latest_release_version(["bogus"]) is None
+    with pytest.raises(ValueError):
+        release_version.next_release_version([], base="not-a-base")
+
+
+def test_release_version_cli_reads_git_tags(tmp_path, capsys):
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "config", "user.email", "tests@example.invalid"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "config", "user.name", "Tests"], cwd=tmp_path, check=True)
+    (tmp_path / "README.md").write_text("fixture\n", encoding="utf-8")
+    subprocess.run(["git", "add", "README.md"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "tag", "v0.1.0-playtest.18"], cwd=tmp_path, check=True)
+
+    assert release_version.main(["--next", "--repo-root", str(tmp_path)]) == 0
+    assert capsys.readouterr().out.strip() == "0.1.0-playtest.19"
+    assert release_version.main(["--latest", "--repo-root", str(tmp_path)]) == 0
+    assert capsys.readouterr().out.strip() == "0.1.0-playtest.18"
+
+
+def test_release_job_derives_incremented_version_from_tags_on_main_merge():
     ci = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    # On merge to main the release job auto-increments the playtest suffix of
-    # VERSION, commits the bump back to main (with [skip ci] so it does not
-    # retrench the job), then builds/releases the fresh v<VERSION> tag. It never
-    # overwrites a prior release: if the tag already exists (concurrent merge)
-    # it skips publishing with a notice.
+    # On merge to main the release job derives the next playtest version from
+    # existing v<base>-playtest.<N> tags (no VERSION in repository files and no
+    # commit back to main), builds with that generated version, and publishes a
+    # fresh release. It never overwrites a prior release: if the tag already
+    # exists (concurrent merge) it skips publishing with a notice.
     assert "--clobber" not in ci
     assert "gh release view" in ci
     assert "gh release create" in ci
-    assert "git push origin main" in ci
-    assert "[skip ci]" in ci
+    assert "tools/release_version.py" in ci
+    assert "--next" in ci
+    assert "fetch-depth: 0" in ci
+    assert "cancel-in-progress: ${{ github.event_name == 'pull_request' }}" in ci
+    assert "git push origin main" not in ci
+    assert "[skip ci]" not in ci
     assert '--version "${VERSION}"' in ci
-    assert "::notice::Auto-incremented VERSION" in ci
+    assert "::notice::Derived next release version from tags" in ci
     # Fallback for concurrent merges: existing tag is skipped, never overwritten.
     assert "Release tag ${TAG} already exists (concurrent merge published it); skipping publish" in ci
 

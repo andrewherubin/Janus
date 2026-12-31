@@ -82,6 +82,9 @@ def test_update_script_supports_verified_release_rollback_and_safe_fallback():
     assert "[string]$ReleaseBaseUrl" in script
     assert "[string]$MainArchiveUrl" in script
     assert "[string]$RemoteVersionUrl" in script
+    assert "https://api.github.com/repos/andrewherubin/Janus/releases/latest" in script
+    assert "ConvertFrom-ReleaseMetadata" in script
+    assert '"tag_name"' in script
     assert "run_id = $RunId" in script
     assert "trap {" in script
     assert 'Write-Status "error" $message "error"' in script
@@ -138,7 +141,10 @@ def test_update_script_supports_verified_release_rollback_and_safe_fallback():
 def test_installer_consumes_verified_release_artifacts_with_backup_rollback():
     installer = _read("tools/installer/Installer.cs")
     assert "ReleaseBaseUrl" in installer
-    assert "RawVersionUrl" in installer
+    assert "LatestReleaseUrl" in installer
+    assert "https://api.github.com/repos/andrewherubin/Janus/releases/latest" in installer
+    assert "ParseReleaseVersion" in installer
+    assert "tag_name" in installer
     assert "SHA256SUMS.txt" in installer
     assert "janus-release-manifest" in installer
     assert "VerifyReleaseArtifacts" in installer
@@ -190,9 +196,14 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
+def _write_release_metadata(directory: Path, version: str) -> Path:
+    metadata = directory / "release.json"
+    _write(metadata, json.dumps({"tag_name": f"v{version}"}) + "\n")
+    return metadata
+
+
 def _make_source_repo(tmp_path: Path, version: str = "1.2.3") -> Path:
     repo = tmp_path / "source"
-    _write(repo / "VERSION", version + "\n")
     _write(repo / "project.godot", "config_version=5\n")
     _write(repo / "LICENSE", "MIT\n")
     _write(repo / "README.md", "# Janus fixture\n")
@@ -203,13 +214,13 @@ def _make_source_repo(tmp_path: Path, version: str = "1.2.3") -> Path:
 def _prepare_release_files(tmp_path: Path, version: str = "1.2.3") -> Path:
     source_repo = _make_source_repo(tmp_path, version)
     build_out = tmp_path / "release-out"
-    release.build_release(source_repo, build_out)
+    release.build_release(source_repo, build_out, version_override=version)
     release_base = tmp_path / "releases" / "download"
     version_dir = release_base / f"v{version}"
     version_dir.mkdir(parents=True, exist_ok=True)
     for item in build_out.iterdir():
         shutil.copy2(item, version_dir / item.name)
-    _write(tmp_path / "remote" / "VERSION", version + "\n")
+    _write_release_metadata(tmp_path / "remote", version)
     return release_base
 
 
@@ -243,7 +254,7 @@ def _run_update(tmp_path: Path, target: Path, release_base: Path, status_name: s
         "-ReleaseBaseUrl",
         str(release_base),
         "-RemoteVersionUrl",
-        str(tmp_path / "remote" / "VERSION"),
+        str(tmp_path / "remote" / "release.json"),
         "-MainArchiveUrl",
         str(tmp_path / "fallback-main.zip"),
     ]
@@ -319,7 +330,7 @@ def test_update_script_rolls_back_when_apply_fails(tmp_path):
 )
 def test_update_script_main_archive_fallback_is_non_destructive(tmp_path):
     # No release artifacts exist; fallback archive is a local fixture zip.
-    _write(tmp_path / "remote" / "VERSION", "1.2.3\n")
+    _write_release_metadata(tmp_path / "remote", "1.2.3")
     source = _make_source_repo(tmp_path, "1.2.3")
     archive = tmp_path / "fallback-main.zip"
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -344,7 +355,7 @@ def test_update_script_main_archive_fallback_is_non_destructive(tmp_path):
 )
 def test_update_script_ignores_runtime_artifacts_in_dirty_git_install(tmp_path):
     """In-game update must not be blocked by local updater/Godot runtime artifacts."""
-    _write(tmp_path / "remote" / "VERSION", "1.2.3\n")
+    _write_release_metadata(tmp_path / "remote", "1.2.3")
     source = _make_source_repo(tmp_path, "1.2.3")
     archive = tmp_path / "fallback-main.zip"
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
