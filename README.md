@@ -14,7 +14,7 @@ eras. LAN co-op supports **1 host + up to 6 clients (up to 7 players)**. The
 project is built around **local-only saves**, **host-authoritative
 multiplayer**, and **zero recurring operating cost**.
 
-**Current build:** `0.1.0-playtest.17` — an early playtest slice, not
+**Current build:** `0.1.0-playtest.18` — an early playtest slice, not
 feature-complete V1. See [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md),
 [`docs/PLAYTEST.md`](docs/PLAYTEST.md),
 [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md), and
