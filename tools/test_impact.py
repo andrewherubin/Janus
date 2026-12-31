@@ -887,10 +887,6 @@ def plan_impact(changed: Sequence[str], repo_root: Optional[Path] = None) -> Imp
             )
             builder.note(f"{path}: CI workflow -> dev/docs/QA tooling tests")
             handled = True
-        elif path == "VERSION":
-            builder.py("game/tests/unit/tools/test_release_docs.py", "game/tests/unit/tools/test_build_release.py")
-            builder.note(f"{path}: version -> release docs/build tests")
-            handled = True
         elif path in {"update.ps1", "update.cmd", "install.ps1", "install.cmd"}:
             builder.py(
                 "game/tests/unit/tools/test_updater_scripts.py",

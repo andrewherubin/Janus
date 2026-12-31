@@ -1,7 +1,8 @@
 # Janus Release Checklist (Local-Only, No Paid Services)
 
-**Last updated:** 2026-12-28
-**Current build:** `0.1.0-playtest.18` (see `VERSION`)
+**Last updated:** 2026-12-30
+**Current build:** latest auto-published release (version derived from git tags;
+no `VERSION` file is tracked in the repository)
 **Related docs:** `docs/PLAYTEST.md`, `docs/KNOWN_ISSUES.md`,
 `docs/RELEASE_NOTES.md`, `docs/context/COMMANDS.md`,
 `docs/context/NET_SMOKE.md`.
@@ -13,14 +14,21 @@ release notes before calling a build shipped.
 
 ## 1. Scope, truth, and version
 
-- [ ] `VERSION` is updated intentionally for the build (do not bump it in a
-      docs-only PR unless cutting a release).
+- [ ] No release version is specified in project files: do not add a tracked
+      `VERSION` file. The `release` job derives the next
+      `<base>-playtest.<N>` version from existing git tags
+      (`tools/release_version.py --next`) on every merge to `main`, injects a
+      generated `VERSION` into the release package
+      (`tools/build_release.py --version <version>`), and publishes
+      `v<version>` without committing back to `main`. Use the `workflow_dispatch`
+      `base_version` input only when intentionally seeding a new base version.
 - [ ] `docs/context/CURRENT_STATE.md`, `docs/context/CHANGE_MAP.md`,
       `docs/V1_BACKLOG.md`, `docs/KNOWN_ISSUES.md`, `README.md`,
       `docs/PLAYTEST.md`, `docs/RELEASE_NOTES.md`, and `site/index.html`
       describe the shipped build truthfully (no unimplemented feature claimed).
-- [ ] Site version text matches `VERSION` (automated guard test:
-      `game/tests/unit/tools/test_release_docs.py`).
+- [ ] Docs/site do not hardcode a stale build version and point at the latest
+      GitHub Release; the repository has no tracked `VERSION` (automated guard
+      test: `game/tests/unit/tools/test_release_docs.py`).
 - [ ] Known manual QA gaps are explicitly listed (2-PC LAN, reference GPU
       perf, listening QA, clean-PC install/update).
 
@@ -106,17 +114,23 @@ stdlib only:
 
 - [ ] Build + verify both exit 0; manifest `source_state` is `clean` for a
       real release cut (build from committed tree; commit the build inputs).
-- [ ] `VERSION` is bumped for each release so the `v<version>` tag is fresh and
-      incrementing; the `release` job creates a new `v<version>` tag on merge to
-      `main` and fails if that tag already exists (it never overwrites a prior
-      release). Transient GitHub API errors (e.g. an intermittent HTTP 500 while
-      publishing) are retried with backoff before the job fails.
+- [ ] The `release` job derives the next playtest version from existing git
+      tags (`tools/release_version.py --next`) on each merge to `main`, builds
+      with a generated `VERSION` injected via `--version`, and publishes a fresh
+      `v<version>` tag without committing back to `main`. Main-branch workflow
+      runs are queued rather than cancelled so every merge completes its
+      release. It skips publishing with a notice if a concurrent merge already
+      published the tag (it never overwrites a prior release). Transient GitHub API errors (e.g. an
+      intermittent HTTP 500 while publishing) are retried with backoff before
+      the job fails.
 - [ ] `dist/` artifacts are **not committed** (gitignored); publish them as
       GitHub Release assets for tag `v<version>` (filename prefix `Janus-<version>`)
       if using the verified auto-update path, or explicitly note that only the
       main-archive fallback is currently published.
 - [ ] Confirm installer/updater behavior for the release:
-      - `Installer.cs` / `update.ps1` prefer
+      - `Installer.cs` / `update.ps1` resolve the latest release tag from
+        `https://api.github.com/repos/andrewherubin/Janus/releases/latest` and
+        prefer
         `https://github.com/andrewherubin/Janus/releases/download/v<version>/Janus-<version>.zip`
         + `Janus-<version>.json` + `SHA256SUMS.txt`, verify hashes/manifest,
         back up overwritten files, and roll back on failure;

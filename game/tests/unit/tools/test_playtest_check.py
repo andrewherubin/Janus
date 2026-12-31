@@ -195,6 +195,30 @@ def test_run_checks_default_coverage_gate_replaces_duplicate_plain_pytest():
     assert not any("dev.py" in " ".join(cmd) and cmd[-1] == "test" for cmd in seen)
 
 
+def test_run_checks_builds_release_with_local_version_when_no_version_or_tags(tmp_path):
+    repo = tmp_path / "repo"
+    _write(repo / "project.godot", "config_version=5\n")
+    seen: list[tuple[str, ...]] = []
+
+    def execute(cmd, root):
+        seen.append(tuple(str(part) for part in cmd))
+        return 0, "ok", ""
+
+    results = qa.run_checks(
+        repo,
+        skip_godot=True,
+        skip_coverage=True,
+        execute=execute,
+        print_fn=lambda message: None,
+    )
+    assert "release build" in [result.name for result in results]
+    release_cmds = [cmd for cmd in seen if "tools/build_release.py" in " ".join(cmd)]
+    assert release_cmds
+    for cmd in release_cmds:
+        assert "--version" in cmd
+        assert "0.0.0-local" in cmd
+
+
 def test_run_checks_runs_godot_gates_when_binary_provided():
     seen: list[tuple[str, ...]] = []
 
@@ -269,6 +293,49 @@ def test_release_command_builds_verifies_and_detects_tampering(tmp_path, capsys)
     assert "PASS release verification" in capsys.readouterr().out
 
     (out_dir / "SHA256SUMS.txt").write_bytes(b"bad\n")
+    assert qa.main(["release", "--repo-root", str(repo), "--out-dir", str(out_dir), "--verify"]) == 1
+    assert "FAIL release" in capsys.readouterr().out
+
+
+def test_release_command_accepts_explicit_version_without_repo_version(tmp_path, capsys):
+    repo = tmp_path / "repo"
+    _write(repo / "project.godot", "config_version=5\n")
+    _write(repo / "README.md", "# Janus\n")
+    out_dir = tmp_path / "out"
+
+    assert (
+        qa.main(
+            [
+                "release",
+                "--repo-root",
+                str(repo),
+                "--out-dir",
+                str(out_dir),
+                "--version",
+                "2.0.0-rc.1",
+            ]
+        )
+        == 0
+    )
+    output = capsys.readouterr().out
+    assert "PASS release build+verify version=2.0.0-rc.1" in output
+    assert (out_dir / "Janus-2.0.0-rc.1.zip").is_file()
+    assert (
+        qa.main(
+            [
+                "release",
+                "--repo-root",
+                str(repo),
+                "--out-dir",
+                str(out_dir),
+                "--verify",
+                "--version",
+                "2.0.0-rc.1",
+            ]
+        )
+        == 0
+    )
+    assert "PASS release verification version=2.0.0-rc.1" in capsys.readouterr().out
     assert qa.main(["release", "--repo-root", str(repo), "--out-dir", str(out_dir), "--verify"]) == 1
     assert "FAIL release" in capsys.readouterr().out
 

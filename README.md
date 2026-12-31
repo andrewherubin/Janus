@@ -14,8 +14,11 @@ eras. LAN co-op supports **1 host + up to 6 clients (up to 7 players)**. The
 project is built around **local-only saves**, **host-authoritative
 multiplayer**, and **zero recurring operating cost**.
 
-**Current build:** `0.1.0-playtest.18` — an early playtest slice, not
-feature-complete V1. See [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md),
+**Current build:** latest auto-published release (see
+[GitHub Releases](https://github.com/andrewherubin/Janus/releases/latest)) -
+an early playtest slice, not feature-complete V1. Release versions are derived
+from release tags and are not stored in repository files. See
+[`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md),
 [`docs/PLAYTEST.md`](docs/PLAYTEST.md),
 [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md), and
 [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md).
@@ -116,7 +119,7 @@ the encoded standards.
 For a non-dev install, use the single-file installer:
 
 - Download/run `site/Janus-Setup.exe` (or rebuild it from `tools/installer/Installer.cs` when installer source changes; see `docs/RELEASE_CHECKLIST.md`)
-- It looks up the current `VERSION`, prefers the checksum-verified versioned release package (`Janus-<version>.zip` + manifest + `SHA256SUMS.txt`) when published, falls back to the main archive with a clear warning if no release artifact exists yet, verifies package/manifest checksums where available, backs up overwritten files, rolls back on apply failure, and downloads Godot 4.8 if needed
+- It resolves the latest published release tag from the GitHub Releases API, prefers the checksum-verified versioned release package (`Janus-<version>.zip` + manifest + `SHA256SUMS.txt`), falls back to the main archive with a clear warning if no release artifact exists yet, verifies package/manifest checksums where available, backs up overwritten files, rolls back on apply failure, and downloads Godot 4.8 if needed
 - Launch from the created **Janus** desktop shortcut (or `Play Janus.cmd` in the install folder); both hand off to `launch.vbs`/`launch.ps1 -Detach` so no console or PowerShell window stays attached to the game
 - The installer, desktop shortcut, game window, and site share the Janus emblem; updates refresh the shortcut icon via a content-hashed copy so Windows does not restore a cached old icon
 - Use **Check for Updates** on the boot screen first; **Update & Restart** becomes

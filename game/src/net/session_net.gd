@@ -1,7 +1,7 @@
 extends Node
 
 ## Minimal real ENet lobby/session transport (host-authoritative).
-## Gameplay-state replication is not implemented yet; this handles connect/lock-in/start flow.
+## Gameplay-state replication is partially implemented; this handles connect/lock-in/start flow and mission RPCs.
 
 signal lobby_changed()
 signal session_error(message: String)
@@ -243,7 +243,7 @@ func _on_peer_disconnected(peer_id: int) -> void:
 	if players.has(peer_id):
 		players.erase(peer_id)
 		if mission_active:
-			# For this slice: keep session alive; gameplay replication not implemented.
+			# For this slice: keep session alive; gameplay replication handled via RPCs/snapshots.
 			pass
 		_broadcast_lobby()
 

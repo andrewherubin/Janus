@@ -1933,35 +1933,44 @@ anything beyond this list without adding code and passing tests.
 
 ## Release/Updater Truth, Rollback, and Local QA (Implemented, Manual Sign-Off Pending)
 
-- **Updater release flow (`update.ps1`):** resolves the remote `VERSION` and
-  prefers the versioned release asset
+- **Updater release flow (`update.ps1`):** resolves the latest published
+  release tag from the GitHub Releases API (`releases/latest`) and prefers the
+  versioned release asset
   (`releases/download/v<version>/Janus-<version>.zip` + manifest +
   `SHA256SUMS.txt`), verifies package/manifest SHA-256, manifest schema/version/
   package metadata, and every manifest file hash before applying. Overwritten
   files are backed up to a temp transaction directory and restored on any
   apply/verification failure (`Update failed; previous files were restored`).
-  Clean git installs fall back to `git pull --ff-only`; if a release asset is
-  unavailable (or git pull fails), a documented main-archive fallback applies
-  with the same backup/rollback and no checksum warning. The update path never
-  runs `git reset --hard`; dirty git installs cancel unless `-Force` is passed,
-  and even then only overlay files without resetting git. Preserves `.git`,
-  `.venv`, `.godot`, and `tools/godot`; local saves live outside the install
-  folder (`%APPDATA%\Godot\app_userdata\Janus`) and are untouched. Status JSON
-  reports progress/errors/rollback and the final `source` (`release:<version>`,
-  `git`, or `main_archive_fallback`). `-SkipPostSteps` exists for fixture tests.
+  Release packages include a generated `VERSION` file (the repository tracks no
+  `VERSION` and dev checkouts show `dev` at boot); the main-archive fallback
+  stamps the resolved release version into the installed `VERSION` when
+  available. Clean git installs fall back to `git pull --ff-only`; if a release
+  asset is unavailable (or git pull fails), a documented main-archive fallback
+  applies with the same backup/rollback and no checksum warning. The update path
+  never runs `git reset --hard`; dirty git installs cancel unless `-Force` is
+  passed, and even then only overlay files without resetting git. Preserves
+  `.git`, `.venv`, `.godot`, and `tools/godot`; local saves live outside the
+  install folder (`%APPDATA%\Godot\app_userdata\Janus`) and are untouched.
+  Status JSON reports progress/errors/rollback and the final `source`
+  (`release:<version>`, `git`, or `main_archive_fallback`). `-SkipPostSteps`
+  exists for fixture tests.
 - **Installer (`tools/installer/Installer.cs`, rebuilt to
-  `site/Janus-Setup.exe`):** looks up remote `VERSION`, downloads/verifies the
-  same versioned release package + manifest + checksums, backs up/rolls back
-  overwritten game files on apply failure, preserves local runtime dirs, and
-  falls back to the main archive with a clear warning when no release artifact
-  is published. Manual clean-PC/uninstall/repair smoke remains pending.
+  `site/Janus-Setup.exe`):** resolves the latest release tag from the GitHub
+  Releases API (`releases/latest`), downloads/verifies the same versioned
+  release package + manifest + checksums, backs up/rolls back overwritten game
+  files on apply failure, preserves local runtime dirs, and falls back to the
+  main archive with a clear warning when no release artifact is published.
+  Manual clean-PC/uninstall/repair smoke remains pending.
 - **Auto-release (`release` job in `.github/workflows/ci.yml`):** on merge to
-  `main` after all checks pass, builds+verifies and publishes the versioned
-  ZIP/manifest/checksums to a GitHub Release tagged `v<VERSION>`. The job fails
-  if that tag already exists, so each release requires an incremented `VERSION`
-  (a fresh tag) and never overwrites a prior release. Transient GitHub API
-  errors (e.g. an intermittent HTTP 500 while publishing) are retried with
-  bounded backoff before the job fails.
+  `main` after all checks pass (or `workflow_dispatch`), derives the next
+  playtest version from existing `v<base>-playtest.<N>` tags via
+  `tools/release_version.py --next` (no `VERSION` in repository files and no
+  commit back to `main`), builds the package with `--version` (which injects the
+  generated `VERSION`), verifies it, and publishes the versioned
+  ZIP/manifest/checksums to a GitHub Release tagged `v<version>`. It never
+  overwrites a prior release: if a concurrent merge already published the tag it
+  skips publishing with a notice. Transient GitHub API errors (e.g. an intermittent
+  HTTP 500 while publishing) are retried with bounded backoff before the job fails.
 - **Local QA/diagnostics (`tools/playtest_check.py`):** stdlib-only, offline,
   no telemetry. `checks` runs verify/test/coverage/harness/release
   build+verify and (when Godot 4.8 is found or `--godot`/`GODOT_BIN` is given)
@@ -1977,8 +1986,9 @@ anything beyond this list without adding code and passing tests.
   perf/visuals, accessibility, audio listening), `docs/KNOWN_ISSUES.md`,
   `docs/RELEASE_CHECKLIST.md`, `docs/RELEASE_NOTES.md`, updated
   README/V1_AUDIT/V1_BACKLOG with per-item truth status, and
-  `site/index.html` displays the current `VERSION` with an early-playtest
-  notice, known gaps, controls, save path, and download/update caveats.
+  `site/index.html` links the latest GitHub Release with an early-playtest
+  notice, known gaps, controls, save path, and download/update caveats
+  (release versions are derived from tags and not stored in project files).
 - Evidence: `game/tests/unit/tools/test_updater_scripts.py` (script contracts +
   PowerShell syntax parse + Windows local-fixture tests for verified release
   apply, tamper rejection, rollback, and main-archive fallback),

@@ -39,6 +39,9 @@ tools/godot/
 # Local updater/launcher runtime artifacts (generated in installed copies)
 update-status.json
 update-check.json
+# Release version is derived from tags and injected into release packages,
+# never tracked in the repository.
+/VERSION
 
 # Editor / OS noise
 *.lock

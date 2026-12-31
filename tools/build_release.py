@@ -1,8 +1,10 @@
 """Build and verify reproducible versioned Janus release artifacts.
 
 Stdlib-only local packaging tool: creates a deterministic ZIP plus a JSON
-manifest and SHA-256 checksum file for the current VERSION. No network access,
-third-party packages, or Godot install are required.
+manifest and SHA-256 checksum file for a release version. Release versions are
+not stored in repository files: pass ``--version`` (auto-release does this) or
+fall back to the repo ``VERSION`` file / latest release tag when present. No
+network access, third-party packages, or Godot install are required.
 """
 
 from __future__ import annotations
@@ -20,6 +22,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
+try:
+    import release_version
+except ImportError:  # pragma: no cover - package import fallback
+    from tools import release_version  # type: ignore
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
 MANIFEST_FORMAT = "janus-release-manifest"
@@ -31,6 +38,7 @@ ZIP_FIXED_CREATE_SYSTEM = 3
 ZIP_FIXED_EXTERNAL_ATTR = (0o100644 << 16)
 ZIP_COMPRESSION_LEVEL = 9
 
+REQUIRED_SOURCE_FILES = ("project.godot",)
 REQUIRED_RELEASE_FILES = ("VERSION", "project.godot")
 
 EXCLUDED_DIRS = frozenset(
@@ -86,9 +94,17 @@ def read_version(repo_root: Path, version_override: Optional[str] = None) -> str
     if version_override is not None:
         return normalize_version(version_override, from_file=False)
     version_path = Path(repo_root) / "VERSION"
-    if not version_path.is_file():
-        raise ReleaseError(f"VERSION file not found: {version_path}")
-    return normalize_version(version_path.read_text(encoding="utf-8"), from_file=True)
+    if version_path.is_file():
+        return normalize_version(version_path.read_text(encoding="utf-8"), from_file=True)
+    latest_tag_version = release_version.latest_release_version(
+        release_version.git_tags(Path(repo_root))
+    )
+    if latest_tag_version is not None:
+        return normalize_version(latest_tag_version, from_file=False)
+    raise ReleaseError(
+        f"VERSION file not found: {version_path} "
+        "(pass --version or add a v<version> release tag)"
+    )
 
 
 def resolve_out_dir(repo_root: Path, out_dir: Optional[Path]) -> Path:
@@ -294,19 +310,21 @@ def build_release(
     relative_files = list_release_files(repo_root, resolved_out)
     relative_set = set(relative_files)
     missing_required = [
-        name for name in REQUIRED_RELEASE_FILES if name not in relative_set
+        name for name in REQUIRED_SOURCE_FILES if name not in relative_set
     ]
     if missing_required:
         raise ReleaseError(
             "release package is missing required files: "
             + ", ".join(missing_required)
         )
+    if "VERSION" not in relative_set:
+        relative_files = sorted([*relative_files, "VERSION"])
 
     entries: List[Tuple[str, bytes]] = []
     file_records: List[Dict[str, object]] = []
     version_bytes = (version + "\n").encode("utf-8")
     for relative in relative_files:
-        if relative == "VERSION" and version_override is not None:
+        if relative == "VERSION":
             data = version_bytes
         else:
             data = (repo_root / relative).read_bytes()
@@ -402,7 +420,7 @@ def _validate_manifest_header(manifest: object, version: str) -> Dict[str, objec
         raise ReleaseError(f"unexpected manifest format: {manifest.get('format')!r}")
     if manifest.get("version") != version:
         raise ReleaseError(
-            f"manifest version {manifest.get('version')!r} does not match VERSION {version!r}"
+            f"manifest version {manifest.get('version')!r} does not match release version {version!r}"
         )
     if manifest.get("reproducible") is not True:
         raise ReleaseError("manifest must declare reproducible=true")
@@ -535,7 +553,7 @@ def _verify_zip(
                     raise ReleaseError(f"file checksum mismatch for {info.filename}")
             version_bytes = archive.read("VERSION")
             if version_bytes.decode("utf-8").strip() != version:
-                raise ReleaseError("packaged VERSION does not match repository VERSION")
+                raise ReleaseError("packaged VERSION does not match manifest version")
     except zipfile.BadZipFile as exc:
         raise ReleaseError(f"invalid release archive: {exc}") from exc
 
@@ -601,7 +619,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--repo-root",
         default=str(REPO_ROOT),
-        help="Repository root containing VERSION (default: tool repository root)",
+        help="Repository root (default: tool repository root)",
     )
     parser.add_argument(
         "--out-dir",
@@ -616,7 +634,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--version",
         default=None,
-        help="Override VERSION (used for auto-release builds; also patches VERSION inside the package)",
+        help="Release version (used for auto-release builds; generated VERSION is injected into the package)",
     )
     args = parser.parse_args(list(argv) if argv is not None else None)
     repo_root = Path(args.repo_root)

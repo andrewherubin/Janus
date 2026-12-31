@@ -1,5 +1,29 @@
 # Janus Release Notes
 
+## 0.1.0-playtest.19 (Early Playtest)
+
+**Status:** Early playtest slice, not feature-complete V1.
+**Date:** 2026-12-30
+
+Includes the WW1 trench overhaul merged since `0.1.0-playtest.18`: smoother NPC
+locomotion/LOD hysteresis/weapon-side fidelity and two-hand rifle IK overlay,
+lowered fire-bay parapet sightlines with reordered assault sweep objectives and
+trimmed pacing timers, rebindable Q/E horizontal lean, improved synthesized
+gunfire plus new one-shot audio and applied saved volume/mute settings, HUD
+reduced-motion/high-contrast wiring and WCAG contrast tokens, settings graphics
+quality/UI scale, and applied player sensitivity/invert-Y/FOV/reduced-motion.
+This build also corrects stale source comments and replaces the version-bump
+release flow: the repository no longer tracks a `VERSION` file. On every merge
+to `main`, the auto-release job derives the next playtest version from existing
+release tags (`.18` is the highest tag at time of writing, so the next merge
+publishes `v0.1.0-playtest.19`), injects a generated `VERSION` into the release
+package, and publishes the release without committing back to `main`. If a
+concurrent merge already published the derived tag, the job skips publishing
+with a notice instead of overwriting it. The updater and installer now resolve
+the latest release tag from the GitHub Releases API (`releases/latest`) instead
+of a repository `VERSION` file. `site/Janus-Setup.exe` is rebuilt from
+`tools/installer/Installer.cs`.
+
 ## 0.1.0-playtest.18 (Early Playtest)
 
 **Status:** Early playtest slice, not feature-complete V1.

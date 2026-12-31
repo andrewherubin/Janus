@@ -82,16 +82,23 @@ func test_end_mission_clears_mission_state() -> void:
 	assert_eq(_net.contract_data.size(), 0)
 
 
-func test_game_version_resolves_from_repository_version_file() -> void:
-	var file := FileAccess.open("res://VERSION", FileAccess.READ)
-	assert_is_not_null(file)
-	var expected: String = ""
-	if file != null:
-		expected = SessionNetScript.normalize_version_text(file.get_as_text())
-		file.close()
-	assert_true(not expected.is_empty())
-	assert_ne(expected, SessionNetScript.FALLBACK_GAME_VERSION)
+func test_game_version_resolves_from_version_file_or_fallback() -> void:
+	var expected := SessionNetScript.read_version_file(SessionNetScript.VERSION_FILE_PATH)
+	if FileAccess.file_exists(SessionNetScript.VERSION_FILE_PATH):
+		assert_true(not expected.is_empty())
+		assert_ne(expected, SessionNetScript.FALLBACK_GAME_VERSION)
+	else:
+		assert_eq(expected, SessionNetScript.FALLBACK_GAME_VERSION)
 	assert_eq(_net.get_game_version(), expected)
+
+	var temp_path := "user://janus_session_version_test.txt"
+	var temp_file := FileAccess.open(temp_path, FileAccess.WRITE)
+	assert_is_not_null(temp_file)
+	if temp_file != null:
+		temp_file.store_string("  0.3.0-playtest.4 \r\n")
+		temp_file.close()
+	assert_eq(SessionNetScript.read_version_file(temp_path), "0.3.0-playtest.4")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(temp_path))
 
 
 func test_version_text_normalization_and_missing_file_fallback() -> void:
@@ -105,8 +112,7 @@ func test_game_version_override_is_deterministic() -> void:
 	_net.set_game_version_override("9.9.9-test")
 	assert_eq(_net.get_game_version(), "9.9.9-test")
 	_net.set_game_version_override("")
-	var from_file: String = _net.get_game_version()
-	assert_ne(from_file, SessionNetScript.FALLBACK_GAME_VERSION)
+	assert_eq(_net.get_game_version(), SessionNetScript.read_version_file(SessionNetScript.VERSION_FILE_PATH))
 
 
 func test_handshake_accepts_matching_protocol_and_version() -> void:

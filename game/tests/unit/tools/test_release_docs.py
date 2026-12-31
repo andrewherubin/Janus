@@ -12,15 +12,23 @@ def _read(relative: str) -> str:
     return (REPO_ROOT / relative).read_text(encoding="utf-8")
 
 
-def test_current_version_is_surfaced_in_site_and_release_docs():
-    version = _read("VERSION").strip()
-    assert version
+def test_release_version_is_derived_from_tags_not_tracked_in_project_files():
+    assert not (REPO_ROOT / "VERSION").exists(), "release version must not be stored in repository files"
     site = _read("site/index.html")
-    assert version in site
-    assert version in _read("README.md")
-    assert version in _read("docs/KNOWN_ISSUES.md")
-    assert version in _read("docs/RELEASE_NOTES.md")
+    for text in (
+        site,
+        _read("README.md"),
+        _read("docs/PLAYTEST.md"),
+        _read("docs/KNOWN_ISSUES.md"),
+    ):
+        assert "releases/latest" in text
+    assert "0.1.0-playtest.19" not in site
+    assert "0.1.0-playtest.19" not in _read("README.md")
     assert "Early playtest" in site or "early playtest" in site
+    assert (
+        "tools/release_version.py" in _read("docs/RELEASE_CHECKLIST.md")
+        or "git tags" in _read("docs/RELEASE_CHECKLIST.md")
+    )
 
 
 def test_site_download_page_is_honest_about_early_build_state():
@@ -54,7 +62,7 @@ def test_readme_has_no_stale_duplicate_claims_and_links_truth_docs():
     assert "WW1 UI re-theme" in readme
     assert "3 contracts" not in readme
     assert "1 host + up to 6 clients" in readme
-    assert "0.1.0-playtest.18" in readme
+    assert "releases/latest" in readme
     for link in (
         "docs/PLAYTEST.md",
         "docs/KNOWN_ISSUES.md",

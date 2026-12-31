@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      base_version:
+        description: "Optional base version to seed (for example 0.2.0); defaults to the highest tagged base"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -13,7 +18,9 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs, but queue main runs so every merge completes its
+  # auto-release instead of being cancelled by a later merge.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   static:
@@ -38,8 +45,8 @@ jobs:
 
       - name: Build and verify versioned release package
         run: |
-          python tools/build_release.py --out-dir dist
-          python tools/build_release.py --out-dir dist --verify
+          python tools/build_release.py --out-dir dist --version 0.0.0-ci
+          python tools/build_release.py --out-dir dist --verify --version 0.0.0-ci
 
   coverage:
     name: Python tests + coverage gate (95% branch)
@@ -176,24 +183,38 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.13'
 
+      - name: Derive next release version from tags
+        env:
+          BASE_VERSION: ${{ github.event.inputs.base_version }}
+        run: |
+          set -euo pipefail
+          ARGS=(--next)
+          if [ -n "${BASE_VERSION:-}" ]; then
+            ARGS+=(--base "${BASE_VERSION}")
+          fi
+          VERSION="$(python tools/release_version.py "${ARGS[@]}")"
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+          echo "::notice::Derived next release version from tags: ${VERSION}"
+
       - name: Build versioned release artifacts
-        run: python tools/build_release.py --out-dir dist
+        run: python tools/build_release.py --out-dir dist --version "${VERSION}"
 
       - name: Verify versioned release artifacts
-        run: python tools/build_release.py --out-dir dist --verify
+        run: python tools/build_release.py --out-dir dist --verify --version "${VERSION}"
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          VERSION="$(tr -d '[:space:]' < VERSION)"
           TAG="v${VERSION}"
 
           # GitHub's Releases API intermittently returns transient HTTP 5xx
@@ -231,9 +252,12 @@ jobs:
             done
           }
 
+          # The version was derived from the highest existing release tag, so
+          # the tag should be fresh. If a concurrent merge already published
+          # it, skip instead of overwriting. Nothing is committed back to main.
           if gh_retry_transient gh release view "${TAG}" >/dev/null; then
-            echo "::error::Release tag ${TAG} already exists. Bump VERSION before merging to main so each release gets a unique, incremented tag instead of reusing an existing one."
-            exit 1
+            echo "::notice::Release tag ${TAG} already exists (concurrent merge published it); skipping publish. Published releases are never overwritten."
+            exit 0
           fi
 
           gh_retry_transient gh release create "${TAG}" dist/* \
