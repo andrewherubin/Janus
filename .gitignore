@@ -34,6 +34,11 @@ export_presets.cfg
 build/
 dist/
 output/
+tools/godot/
+
+# Local updater/launcher runtime artifacts (generated in installed copies)
+update-status.json
+update-check.json
 
 # Editor / OS noise
 *.lock
