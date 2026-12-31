@@ -659,7 +659,7 @@ func _request_crew_task(task_id: String, worker_peer_id: int, anchor_id: String)
 		return  # Spoof rejection
 	# TODO(#phase4): Call SectionWorkRules.resolve_work
 	# TODO(#phase4): Phase check, range check, cooldown check
-	var worker_data := players.get(worker_peer_id, {})
+	var worker_data: Dictionary = players.get(worker_peer_id, {})
 	if not bool(worker_data.get("connected", false)):
 		return
 	# Host approves and broadcasts work_completed event
@@ -676,7 +676,7 @@ func _request_field_store_use(store_id: String, item_id: String, by_peer_id: int
 		return  # Spoof rejection
 	# TODO(#phase4): Call SectionWorkRules.field_store_use
 	# TODO(#phase4): Range check, phase check, stock check
-	var peer_data := players.get(by_peer_id, {})
+	var peer_data: Dictionary = players.get(by_peer_id, {})
 	if not bool(peer_data.get("connected", false)):
 		return
 	# Host approves and broadcasts field_store event
@@ -730,7 +730,7 @@ func settle_peer_outcomes(mission_result: Dictionary) -> void:
 	# TODO(#phase4): Call SectionWorkRules.credits_aggregate/citations_for
 	# Compute per-peer outcome based on mission_result and section_state events
 	for peer_id in players.keys():
-		var peer_data := players[peer_id]
+		var peer_data: Dictionary = players[peer_id]
 		var merc_uuid := str(peer_data.get("merc_uuid", ""))
 		var extracted := bool(mission_result.get("extracted", false))
 		var deeds: Array = []  # TODO(#phase4): Compute from events
