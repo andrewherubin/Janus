@@ -232,8 +232,8 @@ jobs:
           }
 
           if gh_retry_transient gh release view "${TAG}" >/dev/null; then
-            echo "::error::Release tag ${TAG} already exists. Bump VERSION before merging to main so each release gets a unique, incremented tag instead of reusing an existing one."
-            exit 1
+            echo "::notice::Release tag ${TAG} already exists; skipping publish. Bump VERSION before merging to main to cut a new, unique release tag (published releases are never overwritten)."
+            exit 0
           fi
 
           gh_retry_transient gh release create "${TAG}" dist/* \

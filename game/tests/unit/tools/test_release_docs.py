@@ -54,7 +54,7 @@ def test_readme_has_no_stale_duplicate_claims_and_links_truth_docs():
     assert "WW1 UI re-theme" in readme
     assert "3 contracts" not in readme
     assert "1 host + up to 6 clients" in readme
-    assert "0.1.0-playtest.18" in readme
+    assert "0.1.0-playtest.19" in readme
     for link in (
         "docs/PLAYTEST.md",
         "docs/KNOWN_ISSUES.md",

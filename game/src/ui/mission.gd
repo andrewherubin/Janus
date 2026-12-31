@@ -1,6 +1,6 @@
 extends Node3D
 
-## Playable 3D mission skeleton: move, shoot, complete objectives in order, extract.
+## Playable 3D mission: move, shoot, complete objectives in order, extract.
 
 const MissionHudScript = preload("res://game/src/ui/mission_hud.gd")
 const WorldAssetLibraryScript = preload("res://game/src/ui/world_asset_library.gd")

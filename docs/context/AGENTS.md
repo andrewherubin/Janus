@@ -107,8 +107,9 @@ Required config files:
   isolated host/client user-data envs; a single Godot download/import is shared
   by all three (consolidated from the former `godot-tests` + `net-smoke` jobs).
 - The `release` job publishes versioned artifacts to a `v<VERSION>` tag on merge
-  to `main` and fails if that tag already exists, so each release needs an
-  incremented `VERSION` (never overwriting a prior release).
+  to `main` and skips publishing with a notice if that tag already exists, so
+  each release still needs an incremented `VERSION` (never overwriting a prior
+  release) while an un-bumped merge no longer fails the workflow.
 - Local `tools/requirements.txt` pins `pytest` and `coverage` only; the
   sharded test runner and impact mapping are stdlib-only (no xdist/network
   dependency). `tools/test_impact.py` and `tools/test_shards.py` are covered by

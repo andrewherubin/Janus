@@ -533,12 +533,15 @@ def test_ci_runs_full_python_suite_once_under_coverage():
 
 def test_release_job_requires_a_unique_incrementing_tag():
     ci = (REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
-    # The release job must never overwrite (reuse) an existing release tag: it
-    # fails and asks for a VERSION bump so each release gets a fresh v<VERSION>.
+    # The release job must never overwrite (reuse) an existing release tag: when
+    # the tag already exists (VERSION was not bumped) it skips publishing with a
+    # notice asking for a VERSION bump so each release gets a fresh v<VERSION>
+    # without failing the workflow run.
     assert "--clobber" not in ci
     assert "gh release view" in ci
     assert "Bump VERSION" in ci
     assert "gh release create" in ci
+    assert "::notice::Release tag ${TAG} already exists; skipping publish" in ci
 
 
 def test_release_job_retries_transient_github_api_failures():

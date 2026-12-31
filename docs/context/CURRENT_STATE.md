@@ -1957,10 +1957,11 @@ anything beyond this list without adding code and passing tests.
   is published. Manual clean-PC/uninstall/repair smoke remains pending.
 - **Auto-release (`release` job in `.github/workflows/ci.yml`):** on merge to
   `main` after all checks pass, builds+verifies and publishes the versioned
-  ZIP/manifest/checksums to a GitHub Release tagged `v<VERSION>`. The job fails
-  if that tag already exists, so each release requires an incremented `VERSION`
-  (a fresh tag) and never overwrites a prior release. Transient GitHub API
-  errors (e.g. an intermittent HTTP 500 while publishing) are retried with
+  ZIP/manifest/checksums to a GitHub Release tagged `v<VERSION>`. When that tag
+  already exists (VERSION was not bumped) the job skips publishing with a notice
+  instead of failing the run, so each release still requires an incremented
+  `VERSION` (a fresh tag) and never overwrites a prior release. Transient GitHub
+  API errors (e.g. an intermittent HTTP 500 while publishing) are retried with
   bounded backoff before the job fails.
 - **Local QA/diagnostics (`tools/playtest_check.py`):** stdlib-only, offline,
   no telemetry. `checks` runs verify/test/coverage/harness/release

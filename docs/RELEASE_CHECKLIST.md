@@ -1,7 +1,7 @@
 # Janus Release Checklist (Local-Only, No Paid Services)
 
 **Last updated:** 2026-12-28
-**Current build:** `0.1.0-playtest.18` (see `VERSION`)
+**Current build:** `0.1.0-playtest.19` (see `VERSION`)
 **Related docs:** `docs/PLAYTEST.md`, `docs/KNOWN_ISSUES.md`,
 `docs/RELEASE_NOTES.md`, `docs/context/COMMANDS.md`,
 `docs/context/NET_SMOKE.md`.
@@ -108,9 +108,10 @@ stdlib only:
       real release cut (build from committed tree; commit the build inputs).
 - [ ] `VERSION` is bumped for each release so the `v<version>` tag is fresh and
       incrementing; the `release` job creates a new `v<version>` tag on merge to
-      `main` and fails if that tag already exists (it never overwrites a prior
-      release). Transient GitHub API errors (e.g. an intermittent HTTP 500 while
-      publishing) are retried with backoff before the job fails.
+      `main` and skips publishing with a notice if that tag already exists (it
+      never overwrites a prior release). Transient GitHub API errors (e.g. an
+      intermittent HTTP 500 while publishing) are retried with backoff before
+      the job fails.
 - [ ] `dist/` artifacts are **not committed** (gitignored); publish them as
       GitHub Release assets for tag `v<version>` (filename prefix `Janus-<version>`)
       if using the verified auto-update path, or explicitly note that only the
