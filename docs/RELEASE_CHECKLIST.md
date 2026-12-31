@@ -1,7 +1,7 @@
 # Janus Release Checklist (Local-Only, No Paid Services)
 
 **Last updated:** 2026-12-28
-**Current build:** `0.1.0-playtest.17` (see `VERSION`)
+**Current build:** `0.1.0-playtest.18` (see `VERSION`)
 **Related docs:** `docs/PLAYTEST.md`, `docs/KNOWN_ISSUES.md`,
 `docs/RELEASE_NOTES.md`, `docs/context/COMMANDS.md`,
 `docs/context/NET_SMOKE.md`.

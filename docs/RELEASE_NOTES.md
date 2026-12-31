@@ -1,5 +1,15 @@
 # Janus Release Notes
 
+## 0.1.0-playtest.18 (Early Playtest)
+
+**Status:** Early playtest slice, not feature-complete V1.
+**Date:** 2026-12-30
+
+No gameplay changes from `0.1.0-playtest.17`. This build bumps `VERSION` so the
+automatic release job can create a fresh `v0.1.0-playtest.18` tag, after the
+`v0.1.0-playtest.17` tag was already taken by a prior release. No functional
+change to the client or runtime.
+
 ## 0.1.0-playtest.17 (Early Playtest)
 
 **Status:** Early playtest slice, not feature-complete V1.

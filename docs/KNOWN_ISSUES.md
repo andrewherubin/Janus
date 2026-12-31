@@ -1,6 +1,6 @@
 # Known Issues and Limitations (Current Early Playtest Build)
 
-**Build:** `0.1.0-playtest.17` (see `VERSION`; the Boot screen shows the
+**Build:** `0.1.0-playtest.18` (see `VERSION`; the Boot screen shows the
 version and short git SHA when available)
 **Last updated:** 2026-12-28
 **Source of truth for implemented status:** `docs/context/CURRENT_STATE.md`.
