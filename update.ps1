@@ -773,15 +773,76 @@ try {
     $remoteVersion = ""
 }
 
+function Test-UpdaterGeneratedDirtyPath([string]$PathValue) {
+    $normalized = $PathValue.Trim().Replace('\', '/')
+    if ($normalized.StartsWith('"') -and $normalized.EndsWith('"') -and $normalized.Length -ge 2) {
+        $normalized = $normalized.Substring(1, $normalized.Length - 2)
+    }
+    if (-not $normalized) { return $false }
+    # Local runtime/update artifacts that should never block in-game updates.
+    # These are generated on the user's machine (Godot download, updater status
+    # files, launcher refresh) and are safe to overlay.
+    $allowed = @(
+        '^tools/godot(/|$)',
+        '^\.godot(/|$)',
+        '^update-status\.json$',
+        '^update-check\.json$',
+        '^Play Janus\.cmd$',
+        '^Play-Janus\.cmd$',
+        '^launch\.cmd$',
+        '^launch\.ps1$',
+        '^launch\.vbs$',
+        '^launch-hidden\.vbs$',
+        '^update\.cmd$',
+        '^update\.ps1$',
+        '^install\.cmd$',
+        '^install\.ps1$'
+    )
+    foreach ($pattern in $allowed) {
+        if ($normalized -match $pattern) { return $true }
+    }
+    return $false
+}
+
+function Get-BlockingGitDirtyPaths([string]$StatusOutput) {
+    $blocking = @()
+    foreach ($line in ($StatusOutput -split "`n")) {
+        $entry = $line.TrimEnd("`r")
+        if (-not $entry) { continue }
+        # Porcelain format: XY <path> or XY <orig> -> <path>
+        $pathValue = $entry
+        if ($entry.Length -gt 3) {
+            $pathValue = $entry.Substring(3)
+        }
+        if ($pathValue -match ' -> ') {
+            $pathValue = ($pathValue -split ' -> ')[-1]
+        }
+        $pathValue = $pathValue.Trim()
+        if (-not (Test-UpdaterGeneratedDirtyPath $pathValue)) {
+            $blocking += $pathValue
+        }
+    }
+    return @($blocking)
+}
+
 $hasGit = (Test-Path -LiteralPath (Join-Path $repoRoot ".git")) -and (Has-Command "git")
 $gitDirty = $false
+$gitBlockingDirty = @()
 if ($hasGit) {
-    $statusRes = Invoke-Process -FilePath "git" -Arguments @("status", "--porcelain") -TimeoutMs 10000 -WorkingDirectory $repoRoot
+    $statusRes = Invoke-Process -FilePath "git" -Arguments @("status", "--porcelain", "--untracked-files=all") -TimeoutMs 10000 -WorkingDirectory $repoRoot
     if ($statusRes.ExitCode -ne 0) { $hasGit = $false }
-    elseif ($statusRes.StdOut.Trim().Length -gt 0) { $gitDirty = $true }
+    elseif ($statusRes.StdOut.Trim().Length -gt 0) {
+        $gitDirty = $true
+        $gitBlockingDirty = @(Get-BlockingGitDirtyPaths $statusRes.StdOut)
+        if ($gitBlockingDirty.Count -eq 0) {
+            Write-Warn "Local updater/runtime artifacts detected in git status; continuing update (no user source edits detected)." 6
+            $gitDirty = $false
+        }
+    }
 }
 if ($hasGit -and $gitDirty -and -not $Force) {
-    Fail "Local changes detected in $repoRoot. Update cancelled to protect your edits. Commit or stash them, or run update.cmd -Force to overlay the update (without resetting git)."
+    $preview = ($gitBlockingDirty | Select-Object -First 5) -join ", "
+    Fail "Local changes detected in $repoRoot ($preview). Update cancelled to protect your edits. Commit or stash them, or run update.cmd -Force to overlay the update (without resetting git)."
 }
 
 $tempRoot = Join-Path $env:TEMP ("Janus-update-" + [Guid]::NewGuid().ToString("N"))

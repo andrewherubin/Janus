@@ -336,3 +336,63 @@ def test_update_script_main_archive_fallback_is_non_destructive(tmp_path):
     assert "main_archive_fallback" in str(status.get("source", ""))
     assert (target / "VERSION").read_text(encoding="utf-8").strip() == "1.2.3"
     assert (target / "game/src/ui/old.txt").read_text(encoding="utf-8") == "keep local file\n"
+
+
+@pytest.mark.skipif(
+    _powershell() is None or sys.platform != "win32",
+    reason="update.ps1 fixture smoke requires Windows PowerShell",
+)
+def test_update_script_ignores_runtime_artifacts_in_dirty_git_install(tmp_path):
+    """In-game update must not be blocked by local updater/Godot runtime artifacts."""
+    _write(tmp_path / "remote" / "VERSION", "1.2.3\n")
+    source = _make_source_repo(tmp_path, "1.2.3")
+    archive = tmp_path / "fallback-main.zip"
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for path in sorted(source.rglob("*")):
+            if path.is_file():
+                arcname = "Janus-main/" + path.relative_to(source).as_posix()
+                zf.writestr(arcname, path.read_bytes())
+
+    target = _make_install(tmp_path, "install-git-dirty")
+    subprocess.run(["git", "init"], cwd=target, check=True, capture_output=True, text=True)
+    subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=target, check=True, capture_output=True, text=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=target, check=True, capture_output=True, text=True)
+    subprocess.run(["git", "add", "-A"], cwd=target, check=True, capture_output=True, text=True)
+    subprocess.run(["git", "commit", "-m", "init"], cwd=target, check=True, capture_output=True, text=True)
+
+    # Simulate artifacts created by a real installed copy.
+    _write(target / "tools/godot/4.8/Godot_v4.8-stable_win64.exe", "binary-placeholder\n")
+    _write(target / "update-status.json", '{"state":"done"}\n')
+    _write(target / "Play Janus.cmd", "@echo off\r\n")
+
+    result, status = _run_update(tmp_path, target, tmp_path / "missing-releases")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert status.get("state") == "done"
+    assert (target / "VERSION").read_text(encoding="utf-8").strip() == "1.2.3"
+    assert (target / "game/src/ui/old.txt").read_text(encoding="utf-8") == "keep local file\n"
+
+
+@pytest.mark.skipif(
+    _powershell() is None or sys.platform != "win32",
+    reason="update.ps1 fixture smoke requires Windows PowerShell",
+)
+def test_update_script_still_blocks_real_source_edits_in_git_install(tmp_path):
+    release_base = _prepare_release_files(tmp_path)
+    target = _make_install(tmp_path, "install-git-real-edit")
+    subprocess.run(["git", "init"], cwd=target, check=True, capture_output=True, text=True)
+    subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=target, check=True, capture_output=True, text=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=target, check=True, capture_output=True, text=True)
+    subprocess.run(["git", "add", "-A"], cwd=target, check=True, capture_output=True, text=True)
+    subprocess.run(["git", "commit", "-m", "init"], cwd=target, check=True, capture_output=True, text=True)
+
+    # A real user source edit must still block update.
+    _write(target / "game/src/ui/old.txt", "my local edit\n")
+
+    result, status = _run_update(tmp_path, target, release_base)
+
+    assert result.returncode != 0
+    assert status.get("state") == "error"
+    assert "local changes detected" in str(status.get("message", "")).lower()
+    assert (target / "VERSION").read_text(encoding="utf-8").strip() == "0.0.1"
+    assert (target / "game/src/ui/old.txt").read_text(encoding="utf-8") == "my local edit\n"
