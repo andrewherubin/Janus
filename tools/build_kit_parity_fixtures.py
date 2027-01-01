@@ -20,14 +20,14 @@ PARITY_DIR = ROOT / "game" / "tests" / "parity"
 KIT_CASES_PATH = PARITY_DIR / "era_kit_cases.json"
 SECTION_CASES_PATH = PARITY_DIR / "section_work_cases.json"
 PATTERNS_PATH = ROOT / "game" / "data" / "kit_patterns.json"
-WW1_KIT_PATH = ROOT / "game" / "data" / "ww1" / "kit_ww1.json"
+WW1_KIT_PATH = ROOT / "game" / "data" / "eras" / "ww1" / "kit_ww1.json"
 SYNTHETIC_KIT_PATH = ROOT / "game" / "tests" / "fixtures" / "multi_era" / "synthetic_kit_test_1918.json"
-MISSIONS_PATH = ROOT / "game" / "data" / "ww1" / "missions_ww1.json"
+MISSIONS_PATH = ROOT / "game" / "data" / "eras" / "ww1" / "missions_ww1.json"
 
 REL_PATTERNS_PATH = "res://game/data/kit_patterns.json"
-REL_WW1_KIT_PATH = "res://game/data/ww1/kit_ww1.json"
+REL_WW1_KIT_PATH = "res://game/data/eras/ww1/kit_ww1.json"
 REL_SYNTHETIC_KIT_PATH = "res://game/tests/fixtures/multi_era/synthetic_kit_test_1918.json"
-REL_MISSIONS_PATH = "res://game/data/ww1/missions_ww1.json"
+REL_MISSIONS_PATH = "res://game/data/eras/ww1/missions_ww1.json"
 
 
 def _round(value: float) -> float:

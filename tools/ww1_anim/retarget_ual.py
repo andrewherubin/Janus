@@ -21,7 +21,7 @@ Retarget method:
 
 Usage:
   python tools/ww1_anim/retarget_ual.py \
-      --char-glb game/assets/ww1/characters/british/british_rifleman_lod0.glb \
+      --char-glb game/assets/eras/ww1/characters/british/british_rifleman_lod0.glb \
       --ual1 "C:/Users/Andrew/.cache/janus-tools/cc0/animations/..." \
       --ual2 "C:/Users/Andrew/.cache/janus-tools/cc0/animations/..." \
       --out C:/Users/Andrew/AppData/Local/Temp/opencode/ww1_anim_work/retargeted.json
@@ -791,7 +791,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--char-glb",
-        default="game/assets/ww1/characters/british/british_rifleman_lod0.glb",
+        default="game/assets/eras/ww1/characters/british/british_rifleman_lod0.glb",
         help="Target character GLB used for the 53-bone skeleton reference.",
     )
     parser.add_argument("--cache", default=str(default_cache()))

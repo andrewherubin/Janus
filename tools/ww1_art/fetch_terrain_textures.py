@@ -9,7 +9,7 @@ Usage:
     python tools/ww1_art/fetch_terrain_textures.py \
         --cache C:/Users/Andrew/AppData/Local/Temp/opencode/ww1_tex_src \
         --godot C:/Users/Andrew/Documents/Godot_v4.8-stable_win64_console.exe
-    python tools/ww1_art/fetch_terrain_textures.py --offline --out game/assets/ww1/terrain
+    python tools/ww1_art/fetch_terrain_textures.py --offline --out game/assets/eras/ww1/terrain
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from typing import Any, Dict, List, Optional
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parents[1]
 SPEC_PATH = SCRIPT_DIR / "terrain_sources.json"
-DEFAULT_OUT = REPO_ROOT / "game" / "assets" / "ww1" / "terrain"
+DEFAULT_OUT = REPO_ROOT / "game" / "assets" / "eras" / "ww1" / "terrain"
 PACK_SCRIPT = SCRIPT_DIR / "pack_terrain_atlases.gd"
 USER_AGENT = "JanusLookDevTerrainFetcher/1.0 (+local dev tool)"
 

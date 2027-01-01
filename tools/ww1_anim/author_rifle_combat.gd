@@ -15,10 +15,10 @@ extends SceneTree
 const PoserScript = preload("res://lookdev/integrated_bay/soldier_poser.gd")
 const TimelineScript = preload("res://game/src/rules/ww1_action_timeline.gd")
 
-const CHAR_DIR := "res://game/assets/ww1/characters/"
-const WEAPON_DIR := "res://game/assets/ww1/weapons/"
-const GRIP_PATH := "res://game/assets/ww1/characters/grip_poses.json"
-const BASE_LIB_PATH := "res://game/assets/ww1/animations/ww1_animation_library.res"
+const CHAR_DIR := "res://game/assets/eras/ww1/characters/"
+const WEAPON_DIR := "res://game/assets/eras/ww1/weapons/"
+const GRIP_PATH := "res://game/assets/eras/ww1/characters/grip_poses.json"
+const BASE_LIB_PATH := "res://game/assets/eras/ww1/animations/ww1_animation_library.res"
 const TRACK_PREFIX := "Armature/Skeleton3D:"
 
 const RIGHT_FINGER_BONES: Array[String] = [
@@ -220,8 +220,8 @@ func _load_weapon_infos() -> void:
 			continue
 		var info := {
 			"weapon_id": wid,
-			"glb": "res://game/assets/ww1/weapons/%s/%s_lod0.glb" % [wid, wid],
-			"glb_lod1": "res://game/assets/ww1/weapons/%s/%s_lod1.glb" % [wid, wid],
+			"glb": "res://game/assets/eras/ww1/weapons/%s/%s_lod0.glb" % [wid, wid],
+			"glb_lod1": "res://game/assets/eras/ww1/weapons/%s/%s_lod1.glb" % [wid, wid],
 			"parts": {},
 			"sockets": {},
 			"part_rest": {},

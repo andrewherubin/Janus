@@ -1,7 +1,7 @@
 """Build the Gate 1 WW1 hero weapon assets (SMLE No.1 MkIII, Gewehr 98, Mills No.5).
 
 Run inside Blender 4.2 LTS (headless) with:
-    blender --background --python tools/ww1_art/build_weapons.py -- --cache <cc0 cache> --out game/assets/ww1/weapons
+    blender --background --python tools/ww1_art/build_weapons.py -- --cache <cc0 cache> --out game/assets/eras/ww1/weapons
 
 Produces per weapon: <id>_lod0.glb, <id>_lod1.glb, <id>_world.glb,
 textures/<id>_{lod0,lod1,world}_{albedo,normal,orm}.png, manifest.json and
@@ -554,7 +554,7 @@ or mission content yet. See `docs/lookdev/WEAPONS_LAB.md`.
 ## Regeneration
 
 1. `python tools/ww1_art/fetch_cc0_textures.py`
-2. `blender --background --python tools/ww1_art/build_weapons.py -- --out game/assets/ww1/weapons --only {manifest['id']}`
+2. `blender --background --python tools/ww1_art/build_weapons.py -- --out game/assets/eras/ww1/weapons --only {manifest['id']}`
 3. `python tools/ww1_art/validate_assets.py`
 """
     (out_dir / "PROVENANCE.md").write_text(text, encoding="utf-8")
@@ -565,7 +565,7 @@ def main() -> int:
     argv = argv[argv.index("--") + 1 :] if "--" in argv else []
     parser = argparse.ArgumentParser()
     parser.add_argument("--cache", type=Path, default=Path(tempfile.gettempdir()) / "opencode" / "ww1_art_cache")
-    parser.add_argument("--out", type=Path, default=HERE.parents[1] / "game" / "assets" / "ww1" / "weapons")
+    parser.add_argument("--out", type=Path, default=HERE.parents[1] / "game" / "assets" / "eras" / "ww1" / "weapons")
     parser.add_argument("--only", nargs="*", default=list(BUILDERS.keys()))
     parser.add_argument("--res-div", type=int, default=1)
     args = parser.parse_args(argv)

@@ -1,6 +1,6 @@
 """Generate the WW1 character finger-grip + weapon-fit library (stdlib only).
 
-Writes ``game/assets/ww1/characters/grip_poses.json`` with two complementary
+Writes ``game/assets/eras/ww1/characters/grip_poses.json`` with two complementary
 layers:
 
 1. ``poses`` - named finger delta presets for all 30 MPFB ``game_engine``
@@ -24,7 +24,7 @@ layers:
    ``apply_weapon_fit_arm``).
 
 Usage:
-  python tools/ww1_art/build_grip_poses.py --out game/assets/ww1/characters/grip_poses.json
+  python tools/ww1_art/build_grip_poses.py --out game/assets/eras/ww1/characters/grip_poses.json
 """
 from __future__ import annotations
 
@@ -321,7 +321,7 @@ def build_document() -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=str(Path(__file__).resolve().parents[2] / "game" / "assets" / "ww1" / "characters" / "grip_poses.json"))
+    ap.add_argument("--out", default=str(Path(__file__).resolve().parents[2] / "game" / "assets" / "eras" / "ww1" / "characters" / "grip_poses.json"))
     args = ap.parse_args()
     doc = build_document()
     out = Path(args.out)

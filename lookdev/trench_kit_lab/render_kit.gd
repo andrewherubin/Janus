@@ -1,6 +1,6 @@
 extends SceneTree
 
-# Gate 1 look-dev probe for game/assets/ww1/trench_kit.
+# Gate 1 look-dev probe for game/assets/eras/ww1/trench_kit.
 # Run (from repo root):
 #   Godot_v4.8-stable_win64_console.exe --path lookdev/trench_kit_lab -s res://render_kit.gd -- \
 #       --shots-dir=C:/Users/Andrew/AppData/Local/Temp/opencode/lookdev-shots/kit
@@ -30,7 +30,7 @@ func _initialize() -> void:
 		elif a.begins_with("--scenes="):
 			scenes_filter = a.substr(9)
 	if asset_root == "":
-		asset_root = ProjectSettings.globalize_path("res://../../game/assets/ww1/trench_kit")
+		asset_root = ProjectSettings.globalize_path("res://../../game/assets/eras/ww1/trench_kit")
 	if shots_dir == "":
 		shots_dir = ProjectSettings.globalize_path("res://../../.lookdev_shots_unused")
 	DirAccess.make_dir_recursive_absolute(shots_dir)

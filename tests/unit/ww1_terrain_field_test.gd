@@ -1,9 +1,9 @@
 extends "res://tests/framework/test_case.gd"
 
 ## Runtime terrain field parity, collision helpers and pocket kit symmetry tests.
-## Reads committed Python-compiled pocket fixtures under game/assets/ww1/pocket/.
+## Reads committed Python-compiled pocket fixtures under game/assets/eras/ww1/pocket/.
 
-const POCKET_DIR := "res://game/assets/ww1/pocket"
+const POCKET_DIR := "res://game/assets/eras/ww1/pocket"
 const FIXTURES_PATH := POCKET_DIR + "/pocket.fixtures.json"
 const KIT_PATH := POCKET_DIR + "/pocket_kit.json"
 const META_PATH := POCKET_DIR + "/pocket.meta.json"
@@ -54,8 +54,10 @@ func test_fixture_parity_height_terrain_strip_ground_and_slope() -> void:
 			saw_strip = true
 		var dg: float = absf(_field.ground_height(x, z) - float(sample["ground"]))
 		var dslope: float = absf(_field.slope_deg(x, z) - float(sample["slope_deg"]))
-		assert_true(dh <= 0.003 and dt <= 0.003 and ds <= 0.004 and dg <= 0.004 and dslope <= 0.08,
-			"fixture mismatch at %s,%s: %s" % [str(x), str(z), str([dh, dt, ds, dg, dslope])])
+		assert_true(
+			dh <= 0.003 and dt <= 0.003 and ds <= 0.004 and dg <= 0.004 and dslope <= 0.08,
+			"fixture mismatch at %s,%s: %s" % [str(x), str(z), str([dh, dt, ds, dg, dslope])]
+		)
 		worst["height"] = maxf(float(worst["height"]), dh)
 		worst["terrain"] = maxf(float(worst["terrain"]), dt)
 		worst["strip"] = maxf(float(worst["strip"]), ds)
@@ -69,7 +71,7 @@ func test_fixture_parity_height_terrain_strip_ground_and_slope() -> void:
 
 
 func test_normals_floor_info_and_mirror_helpers() -> void:
-	for sample_variant in (_fixtures["samples"] as Array):
+	for sample_variant in _fixtures["samples"] as Array:
 		var sample: Dictionary = sample_variant as Dictionary
 		if str(sample["kind"]) == "anchor":
 			var x: float = float(sample["x"])
@@ -92,7 +94,7 @@ func test_normals_floor_info_and_mirror_helpers() -> void:
 	assert_in_delta(WW1TerrainField.mirror_yaw_deg(-90.0), 90.0, 1e-6)
 	assert_eq(WW1TerrainField.view_yaw_deg_for_side(SIDE_BRITISH), 0.0)
 	assert_eq(WW1TerrainField.view_yaw_deg_for_side(SIDE_GERMAN), 180.0)
-	assert_eq(WW1TerrainField.CAPSULE_RADIUS_M, 0.3)
+	assert_eq(WW1TerrainField.CAPSULE_RADIUS_M, 0.4)
 	assert_eq(WW1TerrainField.FLOOR_SNAP_M, 0.35)
 	assert_eq(WW1TerrainField.MAX_FLOOR_ANGLE_DEG, 46.0)
 
@@ -151,7 +153,7 @@ func test_committed_kit_layout_is_symmetric_and_grounded() -> void:
 	assert_eq((kit["module_counts"] as Dictionary).size(), 40)
 	var side_counts: Dictionary = kit["side_counts"] as Dictionary
 	assert_eq(int(side_counts[SIDE_BRITISH]), int(side_counts[SIDE_GERMAN]))
-	assert_eq(int(side_counts[SIDE_BRITISH]), 487)
+	assert_eq(int(side_counts[SIDE_BRITISH]), 489)
 
 	var british: Array = []
 	var german: Array = []
@@ -162,17 +164,20 @@ func test_committed_kit_layout_is_symmetric_and_grounded() -> void:
 		elif str(inst["side"]) == SIDE_GERMAN:
 			german.append(inst)
 	assert_eq(british.size(), german.size())
-	assert_eq(british.size(), 487)
+	assert_eq(british.size(), 489)
 
 	var german_index: Dictionary = {}
 	for g_variant in german:
 		var g: Dictionary = g_variant as Dictionary
 		var gp: Array = g["p"] as Array
-		var gkey: String = "%s|%d|%d" % [
-			str(g["m"]),
-			int(round(-float(gp[0]) * 20.0)),
-			int(round(-float(gp[2]) * 20.0)),
-		]
+		var gkey: String = (
+			"%s|%d|%d"
+			% [
+				str(g["m"]),
+				int(round(-float(gp[0]) * 20.0)),
+				int(round(-float(gp[2]) * 20.0)),
+			]
+		)
 		if not german_index.has(gkey):
 			german_index[gkey] = []
 		(german_index[gkey] as Array).append(g)
@@ -183,16 +188,20 @@ func test_committed_kit_layout_is_symmetric_and_grounded() -> void:
 		var bp: Array = b["p"] as Array
 		var b_basis: Array = b["b"] as Array
 		var expected: Array = [
-			-float(b_basis[0]), float(b_basis[1]), -float(b_basis[2]),
-			-float(b_basis[3]), float(b_basis[4]), -float(b_basis[5]),
-			-float(b_basis[6]), float(b_basis[7]), -float(b_basis[8]),
+			-float(b_basis[0]),
+			float(b_basis[1]),
+			-float(b_basis[2]),
+			-float(b_basis[3]),
+			float(b_basis[4]),
+			-float(b_basis[5]),
+			-float(b_basis[6]),
+			float(b_basis[7]),
+			-float(b_basis[8]),
 		]
-		var key: String = "%s|%d|%d" % [
-			str(b["m"]), int(round(float(bp[0]) * 20.0)), int(round(float(bp[2]) * 20.0))
-		]
+		var key: String = "%s|%d|%d" % [str(b["m"]), int(round(float(bp[0]) * 20.0)), int(round(float(bp[2]) * 20.0))]
 		var matched: bool = false
 		if german_index.has(key):
-			for c_variant in (german_index[key] as Array):
+			for c_variant in german_index[key] as Array:
 				var c: Dictionary = c_variant as Dictionary
 				var cp: Array = c["p"] as Array
 				if absf(float(cp[1]) - float(bp[1])) > 0.6:

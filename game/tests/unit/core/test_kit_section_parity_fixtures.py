@@ -27,7 +27,7 @@ KIT_FIXTURE = PARITY / "era_kit_cases.json"
 SECTION_FIXTURE = PARITY / "section_work_cases.json"
 PATTERNS = json.loads((ROOT / "game" / "data" / "kit_patterns.json").read_text(encoding="utf-8"))
 MANIFESTS = {
-    "ww1": json.loads((ROOT / "game" / "data" / "ww1" / "kit_ww1.json").read_text(encoding="utf-8")),
+    "ww1": json.loads((ROOT / "game" / "data" / "eras" / "ww1" / "kit_ww1.json").read_text(encoding="utf-8")),
     "synthetic": json.loads(
         (ROOT / "game" / "tests" / "fixtures" / "multi_era" / "synthetic_kit_test_1918.json").read_text(
             encoding="utf-8"
@@ -35,7 +35,7 @@ MANIFESTS = {
     ),
 }
 MISSIONS = json.loads(
-    (ROOT / "game" / "data" / "ww1" / "missions_ww1.json").read_text(encoding="utf-8")
+    (ROOT / "game" / "data" / "eras" / "ww1" / "missions_ww1.json").read_text(encoding="utf-8")
 )["missions"]
 TASKS = {task["id"]: task for task in MANIFESTS["ww1"]["crew_tasks"]}
 

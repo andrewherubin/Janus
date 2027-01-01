@@ -8,10 +8,10 @@ extends Node3D
 ## arms only. No authored rifle clips/events exist yet.
 
 const PoserScript = preload("res://lookdev/integrated_bay/soldier_poser.gd")
-const LIB_PATH := "res://game/assets/ww1/animations/ww1_animation_library.res"
-const CHAR_DIR := "res://game/assets/ww1/characters/"
-const WEAPON_DIR := "res://game/assets/ww1/weapons/"
-const GRIP_PATH := "res://game/assets/ww1/characters/grip_poses.json"
+const LIB_PATH := "res://game/assets/eras/ww1/animations/ww1_animation_library.res"
+const CHAR_DIR := "res://game/assets/eras/ww1/characters/"
+const WEAPON_DIR := "res://game/assets/eras/ww1/weapons/"
+const GRIP_PATH := "res://game/assets/eras/ww1/characters/grip_poses.json"
 const CHEST_BONE := "spine_03"
 
 const AIM_BASE_XF := {

@@ -21,8 +21,8 @@ import pocket_field as pf  # noqa: E402
 import pocket_layout as pl  # noqa: E402
 import verify_pocket as vp  # noqa: E402
 
-POCKET_DIR = REPO_ROOT / "game" / "assets" / "ww1" / "pocket"
-KIT_DIR = REPO_ROOT / "game" / "assets" / "ww1" / "trench_kit"
+POCKET_DIR = REPO_ROOT / "game" / "assets" / "eras" / "ww1" / "pocket"
+KIT_DIR = REPO_ROOT / "game" / "assets" / "eras" / "ww1" / "trench_kit"
 
 
 def _read_json(name: str) -> Dict[str, Any]:

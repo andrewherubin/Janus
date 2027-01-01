@@ -437,7 +437,7 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
             )
         expect(0.0 <= zones.get("zone_grace_m", 99.0) <= 1.0, "zone grace margin must stay <= 1 m")
         expect(zones.get("enemy_breach_seconds") == 3.0, "enemy breach time must stay 3 s")
-        sector_path = root / "game" / "data" / "ww1" / "sector_ancre_juniper.json"
+        sector_path = root / "game" / "data" / "eras" / "ww1" / "sector_ancre_juniper.json"
         expect(sector_path.is_file(), "missing sector data for mission_zones validation")
         if sector_path.is_file():
             try:
@@ -488,7 +488,7 @@ def validate_standards(repo_root: Path | None = None) -> Dict[str, Any]:
             zones.get("extraction_trigger_phase") == "relief",
             "mission_zones extraction must trigger during relief",
         )
-        missions_path = root / "game" / "data" / "ww1" / "missions_ww1.json"
+        missions_path = root / "game" / "data" / "eras" / "ww1" / "missions_ww1.json"
         expect(missions_path.is_file(), "missing mission data for mission_zones validation")
         if missions_path.is_file():
             try:

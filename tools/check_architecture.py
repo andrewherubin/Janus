@@ -208,7 +208,7 @@ def check_tree(repo_root: Path) -> List[str]:
                 )
 
     for path in repo_root.rglob("__init__.py"):
-        if any(part in path.parts for part in ("__pycache__", ".venv", ".git", ".worktrees")):
+        if any(part in path.parts for part in ("__pycache__", ".venv", ".git")) or ".worktrees" in path.parts or "worktrees" in path.parts:
             continue
         rel = path.relative_to(repo_root)
         allowed = rel.parts[:2] in {("game", "src"), ("game", "tests")}

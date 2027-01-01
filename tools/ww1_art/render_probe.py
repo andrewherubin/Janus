@@ -35,7 +35,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_GODOT = r"C:\Users\Andrew\Documents\Godot_v4.8-stable_win64_console.exe"
-DEFAULT_ASSETS = REPO_ROOT / "game" / "assets" / "ww1" / "weapons"
+DEFAULT_ASSETS = REPO_ROOT / "game" / "assets" / "eras" / "ww1" / "weapons"
 WEAPONS = ("smle_no1_mk3", "gewehr_98", "mills_no5")
 RIFLES = ("smle_no1_mk3", "gewehr_98")
 RESOLUTIONS = ("1600x900", "1920x1080")

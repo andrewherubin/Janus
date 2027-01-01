@@ -344,7 +344,7 @@ def check_baseline(data: Dict[str, Any], standards: Dict[str, Any], errors: List
 
 def _validate_terrain(root: Path, standards: Dict[str, Any], errors: List[str], summary: Dict[str, Any]) -> None:
     terrain_std = standards["terrain"]
-    terrain_dir = root / "game" / "assets" / "ww1" / "terrain"
+    terrain_dir = root / "game" / "assets" / "eras" / "ww1" / "terrain"
     meta = _load_json(terrain_dir / f"{TERRAIN_PREFIX}.meta.json", errors, "terrain meta")
     if not meta:
         return
@@ -415,7 +415,7 @@ def _validate_terrain(root: Path, standards: Dict[str, Any], errors: List[str], 
 
 
 def _validate_trench_kit(root: Path, standards: Dict[str, Any], errors: List[str], summary: Dict[str, Any]) -> int:
-    kit_dir = root / "game" / "assets" / "ww1" / "trench_kit"
+    kit_dir = root / "game" / "assets" / "eras" / "ww1" / "trench_kit"
     manifest = _load_json(kit_dir / "manifest.json", errors, "trench kit manifest")
     if not manifest:
         return 0
@@ -502,7 +502,7 @@ def _validate_trench_kit(root: Path, standards: Dict[str, Any], errors: List[str
 
 def _validate_characters(root: Path, standards: Dict[str, Any], errors: List[str], summary: Dict[str, Any]) -> None:
     chars_std = standards["characters"]
-    chars_root = root / "game" / "assets" / "ww1" / "characters"
+    chars_root = root / "game" / "assets" / "eras" / "ww1" / "characters"
     runtime_max_px = int(standards["terrain"]["runtime_texture_max_px"])
     bmin = int(chars_std["skeleton_bones_min"])
     bmax = int(chars_std["skeleton_bones_max"])
@@ -580,7 +580,7 @@ def _validate_characters(root: Path, standards: Dict[str, Any], errors: List[str
 
 def _validate_weapons(root: Path, standards: Dict[str, Any], errors: List[str], summary: Dict[str, Any]) -> None:
     weapons_std = standards["weapons"]
-    weapons_root = root / "game" / "assets" / "ww1" / "weapons"
+    weapons_root = root / "game" / "assets" / "eras" / "ww1" / "weapons"
     if weapons_root.is_dir():
         objs = [str(p.relative_to(weapons_root)) for p in weapons_root.rglob("*.obj")]
         _check(errors, not objs, f"procedural OBJ hero weapon files are banned: {objs[:3]}")

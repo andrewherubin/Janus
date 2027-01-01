@@ -321,7 +321,7 @@ def validate_weapon(weapon_id: str, root: Path, standards: dict, errors: list[st
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=REPO_ROOT / "game" / "assets" / "ww1" / "weapons")
+    parser.add_argument("--root", type=Path, default=REPO_ROOT / "game" / "assets" / "eras" / "ww1" / "weapons")
     parser.add_argument("--standards", type=Path, default=REPO_ROOT / "docs" / "design" / "ww1_standards.json")
     parser.add_argument("--only", nargs="*", default=list(ALL_WEAPONS))
     parser.add_argument("--json", type=Path, default=None)

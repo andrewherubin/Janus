@@ -4,10 +4,10 @@ Run with Blender 4.2 LTS:
     blender --background --factory-startup --python tools/ww1_art/build_trench_kit.py
 
 Outputs:
-    game/assets/ww1/trench_kit/glb/<module>.glb (+ *_lod1.glb where useful)
-    game/assets/ww1/trench_kit/textures/<material>_{albedo,normal,orm}.jpg
-    game/assets/ww1/trench_kit/manifest.json
-    game/assets/ww1/trench_kit/PROVENANCE.md
+    game/assets/eras/ww1/trench_kit/glb/<module>.glb (+ *_lod1.glb where useful)
+    game/assets/eras/ww1/trench_kit/textures/<material>_{albedo,normal,orm}.jpg
+    game/assets/eras/ww1/trench_kit/manifest.json
+    game/assets/eras/ww1/trench_kit/PROVENANCE.md
 
 The script is deterministic: every module draws randomness from a PRNG seeded
 with the module id. Geometry is original in-repo authoring; textures are
@@ -40,7 +40,7 @@ import kit_textures  # noqa: E402
 from kit_textures import MATERIAL_DEFS  # noqa: E402
 
 REPO_ROOT = SCRIPT_DIR.parents[1]
-DEFAULT_OUT = REPO_ROOT / "game" / "assets" / "ww1" / "trench_kit"
+DEFAULT_OUT = REPO_ROOT / "game" / "assets" / "eras" / "ww1" / "trench_kit"
 SOURCE_CACHE = Path(r"C:\Users\Andrew\AppData\Local\Temp\opencode\ww1_kit_src")
 
 Vec3 = Tuple[float, float, float]

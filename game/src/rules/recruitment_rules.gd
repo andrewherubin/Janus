@@ -7,7 +7,7 @@ extends RefCounted
 
 const RULES_PATH := "res://game/data/company_rules.json"
 const TRAITS_PATH := "res://game/data/company_traits.json"
-const IDENTITY_PATH := "res://game/data/ww1/identity_ww1.json"
+const IDENTITY_PATH := "res://game/data/eras/ww1/identity_ww1.json"
 const DEEDS_PATH := "res://game/data/deeds.json"
 
 const MAX_TRAITS: int = 3

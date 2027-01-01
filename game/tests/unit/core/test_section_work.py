@@ -13,8 +13,8 @@ from core import kit_patterns as kp
 from core import section_work as sw
 
 ROOT = Path(__file__).resolve().parents[4]
-WW1_PATH = ROOT / "game" / "data" / "ww1" / "kit_ww1.json"
-MISSIONS_PATH = ROOT / "game" / "data" / "ww1" / "missions_ww1.json"
+WW1_PATH = ROOT / "game" / "data" / "eras" / "ww1" / "kit_ww1.json"
+MISSIONS_PATH = ROOT / "game" / "data" / "eras" / "ww1" / "missions_ww1.json"
 
 WW1 = json.loads(WW1_PATH.read_text(encoding="utf-8"))
 MISSIONS = json.loads(MISSIONS_PATH.read_text(encoding="utf-8"))["missions"]

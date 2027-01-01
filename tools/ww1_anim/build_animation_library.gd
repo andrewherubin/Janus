@@ -5,7 +5,7 @@ extends SceneTree
 ## Usage:
 ##   godot --headless --path <repo> --script res://tools/ww1_anim/build_animation_library.gd -- \
 ##       --src <absolute path to retargeted_ual.json> \
-##       --out res://game/assets/ww1/animations/ww1_animation_library.res
+##       --out res://game/assets/eras/ww1/animations/ww1_animation_library.res
 
 const TRACK_ROOT := "Armature/Skeleton3D"
 

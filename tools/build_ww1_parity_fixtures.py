@@ -31,8 +31,8 @@ ACTIONS_PATH = PARITY_DIR / "ww1_actions_cases.json"
 MOVEMENT_PATH = PARITY_DIR / "ww1_movement_cases.json"
 SECTOR_PATH = PARITY_DIR / "ww1_sector_cases.json"
 BALLISTICS_PATH = PARITY_DIR / "ww1_ballistics_cases.json"
-SECTOR_DATA_PATH = ROOT / "game" / "data" / "ww1" / "sector_ancre_juniper.json"
-MISSIONS_DATA_PATH = ROOT / "game" / "data" / "ww1" / "missions_ww1.json"
+SECTOR_DATA_PATH = ROOT / "game" / "data" / "eras" / "ww1" / "sector_ancre_juniper.json"
+MISSIONS_DATA_PATH = ROOT / "game" / "data" / "eras" / "ww1" / "missions_ww1.json"
 
 ROSTER = (
     "smle_no1_mk3",
@@ -1093,7 +1093,7 @@ def _sector_scenario(
 ) -> Dict[str, Any]:
     case: Dict[str, Any] = {
         "name": name,
-        "sector_path": "game/data/ww1/sector_ancre_juniper.json",
+        "sector_path": "game/data/eras/ww1/sector_ancre_juniper.json",
         "player_side": player_side,
         "seed": seed,
         "ops": ops,
@@ -1125,7 +1125,7 @@ def _resolved_targets(case: Mapping[str, Any]) -> List[Dict[str, Any]]:
 
 def _full_assault_ops(side: str, seed: int) -> List[Dict[str, Any]]:
     base_case = {
-        "sector_path": "game/data/ww1/sector_ancre_juniper.json",
+        "sector_path": "game/data/eras/ww1/sector_ancre_juniper.json",
         "mission_id": ASSAULT,
         "player_side": side,
         "seed": seed,

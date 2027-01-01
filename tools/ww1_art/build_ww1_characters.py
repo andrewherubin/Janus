@@ -2,7 +2,7 @@
 
 Usage (from repo root):
   blender --background --python tools/ww1_art/build_ww1_characters.py -- \
-      --faction all --out game/assets/ww1/characters \
+      --faction all --out game/assets/eras/ww1/characters \
       --cache C:/Users/Andrew/AppData/Local/Temp/opencode/ww1_char_cache/polyhaven
 
 Requires Blender 4.2 LTS with MPFB2 2.0.18 and the MakeHuman CC0 system assets
@@ -1337,7 +1337,7 @@ def write_provenance(out_dir: str, faction: str, spec: dict, cache_root: str, mp
     lic = f"""Janus WW1 look-dev character asset - {spec['title']}
 ====================================================================
 
-Asset folder: game/assets/ww1/characters/{faction}
+Asset folder: game/assets/eras/ww1/characters/{faction}
 Generator:    tools/ww1_art/build_ww1_characters.py ({GEN_VERSION})
 Authored:     2026-12-28 for the Gate 1 Look-Dev Lab (in-house, project-owned)
 

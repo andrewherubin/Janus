@@ -2,7 +2,7 @@
 
 Raw downloads are cached outside the repository (default:
 %TEMP%/opencode/ww1_art_cache). Only the baked runtime maps derived from them
-are committed under game/assets/ww1/weapons/.
+are committed under game/assets/eras/ww1/weapons/.
 """
 
 from __future__ import annotations

@@ -1,10 +1,10 @@
 """Build WW1 audio assets from verified CC0 sources with local ffmpeg.
 
 Dev-only pipeline: reads tools/ww1_audio/sources.json (Freesound CC0 lock),
-converts selected sources into committed assets under game/assets/ww1/audio/
+converts selected sources into committed assets under game/assets/eras/ww1/audio/
 (48 kHz 16-bit PCM mono WAV one-shots, 48 kHz stereo OGG Vorbis loop beds),
 normalises loudness per asset class with ffmpeg ebur128/limiter, records
-provenance/edit chains and writes game/assets/ww1/audio/ww1_audio_manifest.json.
+provenance/edit chains and writes game/assets/eras/ww1/audio/ww1_audio_manifest.json.
 
 Raw downloads stay outside the repository in --cache-dir; intermediate files
 stay in --work-dir.

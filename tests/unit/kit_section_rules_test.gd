@@ -5,9 +5,9 @@ extends "res://tests/framework/test_case.gd"
 const KitRulesScript = preload("res://game/src/rules/kit_rules.gd")
 const SectionRulesScript = preload("res://game/src/rules/section_work_rules.gd")
 const PATTERNS_PATH := "res://game/data/kit_patterns.json"
-const WW1_PATH := "res://game/data/ww1/kit_ww1.json"
+const WW1_PATH := "res://game/data/eras/ww1/kit_ww1.json"
 const SYNTHETIC_PATH := "res://game/tests/fixtures/multi_era/synthetic_kit_test_1918.json"
-const MISSIONS_PATH := "res://game/data/ww1/missions_ww1.json"
+const MISSIONS_PATH := "res://game/data/eras/ww1/missions_ww1.json"
 
 
 func _load_json(path: String) -> Variant:
@@ -47,13 +47,33 @@ func test_kit_validation_and_resolution_errors() -> void:
 	assert_true(KitRulesScript.validate_patterns(_mutate(patterns, ["capability_count"], 15)).size() > 0)
 	assert_true(KitRulesScript.validate_patterns(_mutate(patterns, ["capabilities"], [])).size() > 0)
 	assert_true(KitRulesScript.validate_patterns(_mutate(patterns, ["patterns", "line", "core_caps"], {})).size() > 0)
-	assert_true(KitRulesScript.validate_patterns(_mutate(patterns, ["mod_families", "sight", "modifiers"], {"precision": 0})).size() > 0)
-	assert_true(KitRulesScript.validate_patterns(_mutate(patterns, ["crew_task_templates", "hold_lane", "default_caps"], ["bad"])).size() > 0)
+	assert_true(
+		(
+			(
+				KitRulesScript
+				. validate_patterns(_mutate(patterns, ["mod_families", "sight", "modifiers"], {"precision": 0}))
+				. size()
+			)
+			> 0
+		)
+	)
+	assert_true(
+		(
+			(
+				KitRulesScript
+				. validate_patterns(_mutate(patterns, ["crew_task_templates", "hold_lane", "default_caps"], ["bad"]))
+				. size()
+			)
+			> 0
+		)
+	)
 	assert_true(KitRulesScript.validate_patterns(_mutate(patterns, ["extra"], 1)).size() > 0)
 
 	var trait_catalog: Dictionary = {
-		"traits": {
-			"steady_nerves": {"id": "steady_nerves", "kind": "positive", "label": "Steady", "modifiers": {"precision": 110}},
+		"traits":
+		{
+			"steady_nerves":
+			{"id": "steady_nerves", "kind": "positive", "label": "Steady", "modifiers": {"precision": 110}},
 		}
 	}
 	assert_true(typeof(KitRulesScript.validate_trait_catalog(trait_catalog)) == TYPE_DICTIONARY)
@@ -62,37 +82,166 @@ func test_kit_validation_and_resolution_errors() -> void:
 	var recipe: Dictionary = {"pattern_id": "line", "tier": "issue", "mods": [], "wear": 0}
 	assert_true(typeof(KitRulesScript.validate_recipe(recipe, patterns)) == TYPE_DICTIONARY)
 	assert_false((KitRulesScript.validate_recipe(recipe, patterns) as Dictionary).has("error"))
-	assert_true((KitRulesScript.validate_recipe(_mutate(recipe, ["pattern_id"], "line"), patterns) as Dictionary).has("pattern_id"))
+	assert_true(
+		(KitRulesScript.validate_recipe(_mutate(recipe, ["pattern_id"], "line"), patterns) as Dictionary).has(
+			"pattern_id"
+		)
+	)
 	var forbidden := recipe.duplicate(true)
 	forbidden["items"] = ["smle_no1_mk3"]
 	assert_true(not _err(KitRulesScript.validate_recipe(forbidden, patterns)).is_empty())
 	assert_true(not _err(KitRulesScript.validate_recipe(_mutate(recipe, ["tier"], "elite"), patterns)).is_empty())
-	assert_true(not _err(KitRulesScript.validate_recipe(_mutate(recipe, ["mods"], ["sight", "sight"]), patterns)).is_empty())
-	assert_true(not _err(KitRulesScript.validate_recipe(_mutate(recipe, ["mods"], ["sight", "grip", "load"]), patterns)).is_empty())
+	assert_true(
+		not _err(KitRulesScript.validate_recipe(_mutate(recipe, ["mods"], ["sight", "sight"]), patterns)).is_empty()
+	)
+	assert_true(
+		not (
+			_err(KitRulesScript.validate_recipe(_mutate(recipe, ["mods"], ["sight", "grip", "load"]), patterns))
+			. is_empty()
+		)
+	)
 	assert_true(not _err(KitRulesScript.validate_recipe(_mutate(recipe, ["mods"], ["bogus"]), patterns)).is_empty())
-	assert_true(not _err(KitRulesScript.validate_recipe(_mutate(recipe, ["pattern_id"], "missing"), patterns)).is_empty())
-	assert_true(not _err(KitRulesScript.validate_recipe(_mutate(recipe, ["pattern_id"], "shield_anchor"), patterns, ww1, null, "ww1", "british_commonwealth")).is_empty())
-	assert_true(not _err(KitRulesScript.validate_recipe(recipe, patterns, ww1, null, "other", "british_commonwealth")).is_empty())
+	assert_true(
+		not _err(KitRulesScript.validate_recipe(_mutate(recipe, ["pattern_id"], "missing"), patterns)).is_empty()
+	)
+	assert_true(
+		not (
+			_err(
+				KitRulesScript.validate_recipe(
+					_mutate(recipe, ["pattern_id"], "shield_anchor"), patterns, ww1, null, "ww1", "british_commonwealth"
+				)
+			)
+			. is_empty()
+		)
+	)
+	assert_true(
+		not (
+			_err(KitRulesScript.validate_recipe(recipe, patterns, ww1, null, "other", "british_commonwealth"))
+			. is_empty()
+		)
+	)
 
 	assert_eq(KitRulesScript.validate_era_kit_manifest(ww1, patterns).size(), 0)
 	assert_eq(KitRulesScript.validate_era_kit_manifest(synthetic, patterns).size(), 0)
 	assert_true(KitRulesScript.validate_era_kit_manifest([], patterns).size() > 0)
 	assert_true(KitRulesScript.validate_era_kit_manifest(_mutate(ww1, ["schema"], "wrong"), patterns).size() > 0)
 	assert_true(KitRulesScript.validate_era_kit_manifest(_mutate(ww1, ["extra"], 1), patterns).size() > 0)
-	assert_true(KitRulesScript.validate_era_kit_manifest(_mutate(ww1, ["items", "smle_no1_mk3", "era_id"], "other"), patterns).size() > 0)
-	assert_true(KitRulesScript.validate_era_kit_manifest(_mutate(ww1, ["items", "smle_no1_mk3", "sides"], ["german_empire"]), patterns).size() > 0)
-	assert_true(KitRulesScript.validate_era_kit_manifest(_mutate(ww1, ["items", "smle_no1_mk3", "capabilities"], {"assault": 9}), patterns).size() > 0)
-	assert_true(KitRulesScript.validate_era_kit_manifest(_mutate(ww1, ["items", "smle_no1_mk3", "kind"], "magic"), patterns).size() > 0)
-	assert_true(KitRulesScript.validate_era_kit_manifest(_mutate(ww1, ["black_powder"], "siege_only"), patterns).size() > 0)
-	assert_true(KitRulesScript.validate_era_kit_manifest(_mutate(ww1, ["items", "section_map", "capabilities"], {"recon": 2}), patterns).size() > 0)
-	assert_true(KitRulesScript.validate_era_kit_manifest(_mutate(ww1, ["pattern_bindings", "line", "kits", "british_commonwealth", "issue", "items"], ["smle_no1_mk3", "pattern_1907_bayonet", "mills_no5", "gewehr_98"]), patterns).size() > 0)
-	assert_true(KitRulesScript.validate_era_kit_manifest(_mutate(ww1, ["crew_tasks", 6, "optional"], false), patterns).size() > 0)
-	assert_true(KitRulesScript.validate_era_kit_manifest(_mutate(ww1, ["crew_tasks", 0, "generic_seconds"], 5.0), patterns).size() > 0)
-	assert_true(KitRulesScript.validate_era_kit_manifest(_mutate(ww1, ["trait_domains"], ["assault"]), patterns).size() > 0)
+	assert_true(
+		(
+			(
+				KitRulesScript
+				. validate_era_kit_manifest(_mutate(ww1, ["items", "smle_no1_mk3", "era_id"], "other"), patterns)
+				. size()
+			)
+			> 0
+		)
+	)
+	assert_true(
+		(
+			(
+				KitRulesScript
+				. validate_era_kit_manifest(
+					_mutate(ww1, ["items", "smle_no1_mk3", "sides"], ["german_empire"]), patterns
+				)
+				. size()
+			)
+			> 0
+		)
+	)
+	assert_true(
+		(
+			(
+				KitRulesScript
+				. validate_era_kit_manifest(
+					_mutate(ww1, ["items", "smle_no1_mk3", "capabilities"], {"assault": 9}), patterns
+				)
+				. size()
+			)
+			> 0
+		)
+	)
+	assert_true(
+		(
+			(
+				KitRulesScript
+				. validate_era_kit_manifest(_mutate(ww1, ["items", "smle_no1_mk3", "kind"], "magic"), patterns)
+				. size()
+			)
+			> 0
+		)
+	)
+	assert_true(
+		KitRulesScript.validate_era_kit_manifest(_mutate(ww1, ["black_powder"], "siege_only"), patterns).size() > 0
+	)
+	assert_true(
+		(
+			(
+				KitRulesScript
+				. validate_era_kit_manifest(
+					_mutate(ww1, ["items", "section_map", "capabilities"], {"recon": 2}), patterns
+				)
+				. size()
+			)
+			> 0
+		)
+	)
+	assert_true(
+		(
+			(
+				KitRulesScript
+				. validate_era_kit_manifest(
+					_mutate(
+						ww1,
+						["pattern_bindings", "line", "kits", "british_commonwealth", "issue", "items"],
+						["smle_no1_mk3", "pattern_1907_bayonet", "mills_no5", "gewehr_98"]
+					),
+					patterns
+				)
+				. size()
+			)
+			> 0
+		)
+	)
+	assert_true(
+		(
+			(
+				KitRulesScript
+				. validate_era_kit_manifest(_mutate(ww1, ["crew_tasks", 6, "optional"], false), patterns)
+				. size()
+			)
+			> 0
+		)
+	)
+	assert_true(
+		(
+			(
+				KitRulesScript
+				. validate_era_kit_manifest(_mutate(ww1, ["crew_tasks", 0, "generic_seconds"], 5.0), patterns)
+				. size()
+			)
+			> 0
+		)
+	)
+	assert_true(
+		KitRulesScript.validate_era_kit_manifest(_mutate(ww1, ["trait_domains"], ["assault"]), patterns).size() > 0
+	)
 	assert_true(KitRulesScript.validate_era_kit_manifest(_mutate(ww1, ["mod_bindings"], {}), patterns).size() > 0)
-	assert_true(KitRulesScript.validate_era_kit_manifest(_mutate(ww1, ["visual_identity", "british_commonwealth", "uniform"], ""), patterns).size() > 0)
+	assert_true(
+		(
+			(
+				KitRulesScript
+				. validate_era_kit_manifest(
+					_mutate(ww1, ["visual_identity", "british_commonwealth", "uniform"], ""), patterns
+				)
+				. size()
+			)
+			> 0
+		)
+	)
 
-	var resolved: Dictionary = KitRulesScript.resolve_kit(recipe, [], ww1, "ww1", "british_commonwealth", patterns, null, "merc-1")
+	var resolved: Dictionary = KitRulesScript.resolve_kit(
+		recipe, [], ww1, "ww1", "british_commonwealth", patterns, null, "merc-1"
+	)
 	assert_false(resolved.has("error"))
 	assert_eq(str(resolved["pattern_label"]), "Line Rifleman")
 	assert_eq(int(resolved["base_capabilities"]["assault"]), 5)
@@ -109,15 +258,44 @@ func test_kit_validation_and_resolution_errors() -> void:
 	assert_eq(bool(fallback["fallback_used"]), true)
 	assert_eq(str(fallback["resolved_pattern_id"]), "line")
 	assert_eq(str(fallback["pattern_label"]), "Frontier Line")
-	assert_true(not _err(KitRulesScript.resolve_kit(recipe, [], ww1, "other", "british_commonwealth", patterns)).is_empty())
+	assert_true(
+		not _err(KitRulesScript.resolve_kit(recipe, [], ww1, "other", "british_commonwealth", patterns)).is_empty()
+	)
 	assert_true(not _err(KitRulesScript.resolve_kit(recipe, [], ww1, "ww1", "other", patterns)).is_empty())
-	assert_true(not _err(KitRulesScript.resolve_kit(_mutate(recipe, ["pattern_id"], "shield_anchor"), [], ww1, "ww1", "british_commonwealth", patterns)).is_empty())
+	assert_true(
+		not (
+			_err(
+				KitRulesScript.resolve_kit(
+					_mutate(recipe, ["pattern_id"], "shield_anchor"), [], ww1, "ww1", "british_commonwealth", patterns
+				)
+			)
+			. is_empty()
+		)
+	)
 	var cross_era := _mutate(ww1, ["items", "smle_no1_mk3", "era_id"], "other")
-	assert_true(not _err(KitRulesScript.resolve_kit(recipe, [], cross_era, "ww1", "british_commonwealth", patterns)).is_empty())
+	assert_true(
+		not _err(KitRulesScript.resolve_kit(recipe, [], cross_era, "ww1", "british_commonwealth", patterns)).is_empty()
+	)
 	var wrong_side := _mutate(ww1, ["items", "smle_no1_mk3", "sides"], ["german_empire"])
-	assert_true(not _err(KitRulesScript.resolve_kit(recipe, [], wrong_side, "ww1", "british_commonwealth", patterns)).is_empty())
+	assert_true(
+		not _err(KitRulesScript.resolve_kit(recipe, [], wrong_side, "ww1", "british_commonwealth", patterns)).is_empty()
+	)
 	var no_fallback := _mutate(synthetic, ["pattern_fallbacks"], {})
-	assert_true(not _err(KitRulesScript.resolve_kit({"pattern_id": "heavy", "tier": "issue", "mods": [], "wear": 0}, [], no_fallback, "test_1918_front", "north_compact", patterns)).is_empty())
+	assert_true(
+		not (
+			_err(
+				KitRulesScript.resolve_kit(
+					{"pattern_id": "heavy", "tier": "issue", "mods": [], "wear": 0},
+					[],
+					no_fallback,
+					"test_1918_front",
+					"north_compact",
+					patterns
+				)
+			)
+			. is_empty()
+		)
+	)
 
 	# Modifier clamp and trait grant effects.
 	var stretcher: Dictionary = KitRulesScript.resolve_kit(
@@ -157,9 +335,16 @@ func test_kit_validation_and_resolution_errors() -> void:
 	assert_eq(bool(KitRulesScript.threshold_met(2, 100, 2)), true)
 	assert_eq(bool(KitRulesScript.threshold_met(2, 99, 2)), false)
 	assert_true(not _err(KitRulesScript.threshold_met(2, 100.5, 2)).is_empty())
-	assert_true((KitRulesScript.derive_active_trait_domains(["strong_back"], {"supply": 2.0, "armor": 0.0}) as Array) == ["supply"])
+	assert_true(
+		(
+			(KitRulesScript.derive_active_trait_domains(["strong_back"], {"supply": 2.0, "armor": 0.0}) as Array)
+			== ["supply"]
+		)
+	)
 	assert_true(not _err(KitRulesScript.derive_active_trait_domains([], {}, "bad")).is_empty())
-	var labels: Array = KitRulesScript.derive_soft_labels(resolved["effective_capabilities"], ww1, patterns, "line", "line", true)
+	var labels: Array = KitRulesScript.derive_soft_labels(
+		resolved["effective_capabilities"], ww1, patterns, "line", "line", true
+	)
 	assert_true(labels.has("Stretcher-Bearer"))
 
 	var board: Dictionary = KitRulesScript.coverage_board([resolved], ww1, patterns)
@@ -168,15 +353,14 @@ func test_kit_validation_and_resolution_errors() -> void:
 	assert_false(bool(((board["rows"] as Array)[0] as Dictionary)["generic_fallback"]))
 	assert_true(bool(((board["rows"] as Array)[5] as Dictionary)["generic_fallback"]))
 	var delta: Dictionary = KitRulesScript.tier_power_delta(
-		resolved["base_capabilities"],
-		resolved["base_capabilities"],
-		0.2,
-		1
+		resolved["base_capabilities"], resolved["base_capabilities"], 0.2, 1
 	)
 	assert_eq(bool(delta["within_bounds"]), true)
 	var blown: Dictionary = (resolved["base_capabilities"] as Dictionary).duplicate(true)
 	blown["assault"] = int(blown["assault"]) + 2
-	assert_eq(bool(KitRulesScript.tier_power_delta(resolved["base_capabilities"], blown, 0.2, 1)["within_bounds"]), false)
+	assert_eq(
+		bool(KitRulesScript.tier_power_delta(resolved["base_capabilities"], blown, 0.2, 1)["within_bounds"]), false
+	)
 	var is_none: Variant = KitRulesScript.validate_black_powder_policy(_mutate(ww1, ["black_powder"], "none"))
 	assert_true(typeof(is_none) == TYPE_ARRAY and not (is_none as Array).is_empty())
 
@@ -209,10 +393,15 @@ func test_section_work_rules_errors_and_edges() -> void:
 	var roles: Variant = SectionRulesScript.derive_roles({"assault": 2.0, "aid": 1.9, "breach": 4.0})
 	assert_true((roles as Array) == ["assault", "breach"])
 	assert_true(not _err(SectionRulesScript.derive_roles({"assault": "high"})).is_empty())
-	var coverage: Variant = SectionRulesScript.section_coverage([
-		{"merc_uuid": "P1", "capabilities": {"assault": 3.0}},
-		{"merc_uuid": "P2", "capabilities": {"assault": 4.0, "aid": 2.0}},
-	])
+	var coverage: Variant = (
+		SectionRulesScript
+		. section_coverage(
+			[
+				{"merc_uuid": "P1", "capabilities": {"assault": 3.0}},
+				{"merc_uuid": "P2", "capabilities": {"assault": 4.0, "aid": 2.0}},
+			]
+		)
+	)
 	assert_eq(bool((coverage as Dictionary)["advisory"]), true)
 	assert_eq(bool((coverage as Dictionary)["blocking"]), false)
 	assert_eq(int(((coverage as Dictionary)["role_counts"] as Dictionary)["assault"]), 2)
@@ -232,13 +421,16 @@ func test_section_work_rules_errors_and_edges() -> void:
 	assert_eq(bool(SectionRulesScript.is_pinned([{"overwatch": 3.0}])), false)
 	assert_in_delta(float(SectionRulesScript.lane_power({"overwatch": 3.0, "assault": 2.0})), 4.0, 1e-9)
 	assert_true(not _err(SectionRulesScript.lane_power({"overwatch": "high"})).is_empty())
-	var lanes: Variant = SectionRulesScript.lane_coverage(
-		[
-			{"id": "P1", "capabilities": {"overwatch": 3.0}},
-			{"id": "P2", "capabilities": {"overwatch": 3.0}},
-		],
-		[3.0, 3.0],
-		1.0
+	var lanes: Variant = (
+		SectionRulesScript
+		. lane_coverage(
+			[
+				{"id": "P1", "capabilities": {"overwatch": 3.0}},
+				{"id": "P2", "capabilities": {"overwatch": 3.0}},
+			],
+			[3.0, 3.0],
+			1.0
+		)
 	)
 	assert_eq(bool((lanes as Dictionary)["covered"]), true)
 	assert_true(((lanes as Dictionary)["lanes"] as Array) == [["P1"], ["P2"]])
@@ -262,7 +454,9 @@ func test_section_work_rules_errors_and_edges() -> void:
 	assert_eq(int((profile as Dictionary)["heal"]), 50)
 	assert_in_delta(float((profile as Dictionary)["bleedout_seconds"]), 30.0, 1e-9)
 	var target: Dictionary = {"id": "P2", "alive": true, "downed": true}
-	var ok: Variant = SectionRulesScript.revive_validation({"id": "P1", "alive": true, "downed": false, "resolved": medic}, target)
+	var ok: Variant = SectionRulesScript.revive_validation(
+		{"id": "P1", "alive": true, "downed": false, "resolved": medic}, target
+	)
 	assert_eq(bool((ok as Dictionary)["ok"]), true)
 	var reasons := [
 		[{"id": "P2", "resolved": medic}, target, "self_revive_forbidden"],
@@ -304,30 +498,52 @@ func test_section_work_rules_errors_and_edges() -> void:
 	var waiting_outcome: Variant = SectionRulesScript.relief_outcome(downed_scene, true, 1.0)
 	assert_eq(str((waiting_outcome as Dictionary)["status"]), "waiting")
 
-	var credits: Variant = SectionRulesScript.credits_aggregate(
-		[
-			{"peer_id": "P1", "task_id": "hold_lane", "instance_id": "e1", "units": 1},
-			{"peer_id": "P1", "task_id": "hold_lane", "instance_id": "e1", "units": 2},
-			{"peer_id": "P1", "task_id": "hold_lane", "instance_id": "e2", "units": 5},
-		],
-		["P1", "P2"]
+	var credits: Variant = (
+		SectionRulesScript
+		. credits_aggregate(
+			[
+				{"peer_id": "P1", "task_id": "hold_lane", "instance_id": "e1", "units": 1},
+				{"peer_id": "P1", "task_id": "hold_lane", "instance_id": "e1", "units": 2},
+				{"peer_id": "P1", "task_id": "hold_lane", "instance_id": "e2", "units": 5},
+			],
+			["P1", "P2"]
+		)
 	)
-	assert_eq(int((((credits as Dictionary)["P1"] as Dictionary)["hold_lane"])), 4)
+	assert_eq(int(((credits as Dictionary)["P1"] as Dictionary)["hold_lane"]), 4)
 	assert_true(((credits as Dictionary)["P2"] as Dictionary).is_empty())
-	assert_true(not _err(SectionRulesScript.credits_aggregate([{"peer_id": "P1", "task_id": "unknown", "instance_id": "x"}])).is_empty())
-	assert_true(not _err(SectionRulesScript.credits_aggregate([{"peer_id": "P1", "task_id": "resupply", "instance_id": "x", "units": -1}])).is_empty())
-	var citations: Array = SectionRulesScript.citations_for({
-		"outcome": "extracted",
-		"player_count": 2,
-		"all_living_extracted": true,
-		"left_behind_ids": [],
-		"wire_cuts": 2,
-		"waves_total": 1,
-		"waves_repelled": 1,
-		"lane_breaches": 0,
-		"registered_call": true,
-		"revives": 1,
-	})
+	assert_true(
+		not (
+			_err(SectionRulesScript.credits_aggregate([{"peer_id": "P1", "task_id": "unknown", "instance_id": "x"}]))
+			. is_empty()
+		)
+	)
+	assert_true(
+		not (
+			_err(
+				SectionRulesScript.credits_aggregate(
+					[{"peer_id": "P1", "task_id": "resupply", "instance_id": "x", "units": -1}]
+				)
+			)
+			. is_empty()
+		)
+	)
+	var citations: Array = (
+		SectionRulesScript
+		. citations_for(
+			{
+				"outcome": "extracted",
+				"player_count": 2,
+				"all_living_extracted": true,
+				"left_behind_ids": [],
+				"wire_cuts": 2,
+				"waves_total": 1,
+				"waves_repelled": 1,
+				"lane_breaches": 0,
+				"registered_call": true,
+				"revives": 1,
+			}
+		)
+	)
 	assert_eq(citations.size(), 5)
 	assert_true(SectionRulesScript.citations_for({"outcome": "failed"}) == [])
 
@@ -336,23 +552,44 @@ func test_section_work_rules_errors_and_edges() -> void:
 	var use: Variant = SectionRulesScript.field_store_use(assembly, "wire_cutters", "british_commonwealth", ww1)
 	assert_eq(bool((use as Dictionary)["ok"]), true)
 	assert_in_delta(float((use as Dictionary)["use_seconds"]), 9.0, 1e-9)
-	assert_eq(str((SectionRulesScript.field_store_use(assembly, "bandolier", "british_commonwealth", ww1) as Dictionary)["reason"]), "not_in_store")
-	assert_eq(str((SectionRulesScript.field_store_use(assembly, "missing", "british_commonwealth", ww1) as Dictionary)["reason"]), "unknown_item")
-	assert_eq(str((SectionRulesScript.field_store_use(assembly, "wire_cutters", "missing_side", ww1) as Dictionary)["reason"]), "unknown_side")
-	assert_eq(str((SectionRulesScript.field_store_use(assembly, "smle_no1_mk3", "german_empire", ww1) as Dictionary)["reason"]), "wrong_side")
+	assert_eq(
+		str(
+			(SectionRulesScript.field_store_use(assembly, "bandolier", "british_commonwealth", ww1) as Dictionary)["reason"]
+		),
+		"not_in_store"
+	)
+	assert_eq(
+		str(
+			(SectionRulesScript.field_store_use(assembly, "missing", "british_commonwealth", ww1) as Dictionary)["reason"]
+		),
+		"unknown_item"
+	)
+	assert_eq(
+		str(
+			(SectionRulesScript.field_store_use(assembly, "wire_cutters", "missing_side", ww1) as Dictionary)["reason"]
+		),
+		"unknown_side"
+	)
+	assert_eq(
+		str(
+			(SectionRulesScript.field_store_use(assembly, "smle_no1_mk3", "german_empire", ww1) as Dictionary)["reason"]
+		),
+		"wrong_side"
+	)
 
 	var EraRegistryScript = load("res://game/src/rules/era_registry.gd")
 	var registry: EraRegistry = EraRegistryScript.from_path("res://game/data/era_profiles.json")
 	assert_true(registry.is_valid())
-	assert_eq(registry.kit_manifest_path(), "res://game/data/ww1/kit_ww1.json")
+	assert_eq(registry.kit_manifest_path(), "res://game/data/eras/ww1/kit_ww1.json")
 	assert_eq(registry.kit_patterns_path(), "res://game/data/kit_patterns.json")
 	var plan: Dictionary = registry.build_loading_plan({"id": "ww1_over_the_top", "era": "ww1", "kind": "assault"})
-	assert_eq(str(plan.get("kit_manifest", "")), "res://game/data/ww1/kit_ww1.json")
+	assert_eq(str(plan.get("kit_manifest", "")), "res://game/data/eras/ww1/kit_ww1.json")
 	assert_eq(str(plan.get("kit_patterns", "")), "res://game/data/kit_patterns.json")
-	var synthetic_registry: EraRegistry = EraRegistryScript.from_path("res://game/tests/fixtures/multi_era/synthetic_era_profiles.json")
+	var synthetic_registry: EraRegistry = EraRegistryScript.from_path(
+		"res://game/tests/fixtures/multi_era/synthetic_era_profiles.json"
+	)
 	assert_true(synthetic_registry.is_valid())
 	assert_eq(
-		synthetic_registry.kit_manifest_path(),
-		"res://game/tests/fixtures/multi_era/synthetic_kit_test_1918.json"
+		synthetic_registry.kit_manifest_path(), "res://game/tests/fixtures/multi_era/synthetic_kit_test_1918.json"
 	)
 	assert_eq(synthetic_registry.kit_patterns_path(), "res://game/data/kit_patterns.json")

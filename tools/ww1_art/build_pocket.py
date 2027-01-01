@@ -2,22 +2,22 @@
 
 Compiles the 256 m (frontage) x 320 m (depth) playable pocket world inside the
 `ancre_trois_tilleuls` 1024 m sector context from the approved sector layout
-(`game/data/ww1/sector_ancre_juniper.json`):
+(`game/data/eras/ww1/sector_ancre_juniper.json`):
 
-  game/assets/ww1/pocket/pocket.height16.bin    513x641 uint16 0.5 m heightfield
-  game/assets/ww1/pocket/pocket.splat_hero.bin  512x640 RGBA8 (mud/clay/earth/wet)
-  game/assets/ww1/pocket/pocket.splat_extra.bin 512x640 RGBA8 (scorch/gravel/rubble/subsoil)
-  game/assets/ww1/pocket/pocket.terrain.bin     JPT1 4x5 chunked 1.28 m render mesh
-  game/assets/ww1/pocket/pocket.strip.bin       JTM1 0.25 m corridor strip mesh
-  game/assets/ww1/pocket/pocket.shadow.bin      JTM1 3.2 m shadow proxy
-  game/assets/ww1/pocket/pocket.apron.bin       JTM1 16 m outer apron ring
-  game/assets/ww1/pocket/pocket.water.bin       JTW1 separate water mesh (basin/craters/sumps)
-  game/assets/ww1/pocket/pocket.fixtures.json   runtime sampler parity fixtures
-  game/assets/ww1/pocket/pocket.meta.json       bounds, network, anchors, metrics
-  game/assets/ww1/pocket/pocket_kit.json        deterministic 42-module kit placement
+  game/assets/eras/ww1/pocket/pocket.height16.bin    513x641 uint16 0.5 m heightfield
+  game/assets/eras/ww1/pocket/pocket.splat_hero.bin  512x640 RGBA8 (mud/clay/earth/wet)
+  game/assets/eras/ww1/pocket/pocket.splat_extra.bin 512x640 RGBA8 (scorch/gravel/rubble/subsoil)
+  game/assets/eras/ww1/pocket/pocket.terrain.bin     JPT1 4x5 chunked 1.28 m render mesh
+  game/assets/eras/ww1/pocket/pocket.strip.bin       JTM1 0.25 m corridor strip mesh
+  game/assets/eras/ww1/pocket/pocket.shadow.bin      JTM1 3.2 m shadow proxy
+  game/assets/eras/ww1/pocket/pocket.apron.bin       JTM1 16 m outer apron ring
+  game/assets/eras/ww1/pocket/pocket.water.bin       JTW1 separate water mesh (basin/craters/sumps)
+  game/assets/eras/ww1/pocket/pocket.fixtures.json   runtime sampler parity fixtures
+  game/assets/eras/ww1/pocket/pocket.meta.json       bounds, network, anchors, metrics
+  game/assets/eras/ww1/pocket/pocket_kit.json        deterministic 42-module kit placement
 
 The 8-layer terrain shader, 2K atlases, 512 detail LUT and HDRI sky stay shared
-with the 128 m look-dev patch under `game/assets/ww1/terrain/`.
+with the 128 m look-dev patch under `game/assets/eras/ww1/terrain/`.
 """
 
 from __future__ import annotations
@@ -39,8 +39,8 @@ import pocket_field as pf  # noqa: E402
 import build_terrain as bt  # noqa: E402
 
 REPO_ROOT = SCRIPT_DIR.parents[1]
-DEFAULT_OUT = REPO_ROOT / "game" / "assets" / "ww1" / "pocket"
-SECTOR_PATH = REPO_ROOT / "game" / "data" / "ww1" / "sector_ancre_juniper.json"
+DEFAULT_OUT = REPO_ROOT / "game" / "assets" / "eras" / "ww1" / "pocket"
+SECTOR_PATH = REPO_ROOT / "game" / "data" / "eras" / "ww1" / "sector_ancre_juniper.json"
 PREFIX = "pocket"
 
 
@@ -321,11 +321,11 @@ def build_all(out_dir: Path, preview_dir: Optional[Path] = None, with_kit: bool 
             **splat_info,
             "stats": splat_stats,
             "shared_assets": {
-                "hero_albedo": "res://game/assets/ww1/terrain/hero_albedo_rough.png",
-                "hero_normal": "res://game/assets/ww1/terrain/hero_normal_height_ao.png",
-                "sec_albedo": "res://game/assets/ww1/terrain/sec_albedo_rough.png",
-                "noise_lut": "res://game/assets/ww1/terrain/terrain_patch_128m.noise.bin",
-                "sky": "res://game/assets/ww1/terrain/sky_overcast_soil_2k.hdr",
+                "hero_albedo": "res://game/assets/eras/ww1/terrain/hero_albedo_rough.png",
+                "hero_normal": "res://game/assets/eras/ww1/terrain/hero_normal_height_ao.png",
+                "sec_albedo": "res://game/assets/eras/ww1/terrain/sec_albedo_rough.png",
+                "noise_lut": "res://game/assets/eras/ww1/terrain/terrain_patch_128m.noise.bin",
+                "sky": "res://game/assets/eras/ww1/terrain/sky_overcast_soil_2k.hdr",
             },
         },
         "trench": {

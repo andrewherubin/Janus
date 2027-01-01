@@ -467,7 +467,7 @@
   "scenarios": [
     {
       "name": "ww1_over_the_top_assault_british",
-      "sector_path": "game/data/ww1/sector_ancre_juniper.json",
+      "sector_path": "game/data/eras/ww1/sector_ancre_juniper.json",
       "player_side": "british_commonwealth",
       "seed": 2024,
       "ops": [
@@ -3099,7 +3099,7 @@
     },
     {
       "name": "ww1_over_the_top_assault_german",
-      "sector_path": "game/data/ww1/sector_ancre_juniper.json",
+      "sector_path": "game/data/eras/ww1/sector_ancre_juniper.json",
       "player_side": "german_empire",
       "seed": 2024,
       "ops": [
@@ -5731,7 +5731,7 @@
     },
     {
       "name": "ww1_stand_to_defense_british",
-      "sector_path": "game/data/ww1/sector_ancre_juniper.json",
+      "sector_path": "game/data/eras/ww1/sector_ancre_juniper.json",
       "player_side": "british_commonwealth",
       "seed": 555,
       "ops": [
@@ -6859,7 +6859,7 @@
     },
     {
       "name": "ww1_stand_to_defense_german",
-      "sector_path": "game/data/ww1/sector_ancre_juniper.json",
+      "sector_path": "game/data/eras/ww1/sector_ancre_juniper.json",
       "player_side": "german_empire",
       "seed": 555,
       "ops": [
@@ -7987,7 +7987,7 @@
     },
     {
       "name": "assault_with_barrage_holds_wire_cut_and_fail",
-      "sector_path": "game/data/ww1/sector_ancre_juniper.json",
+      "sector_path": "game/data/eras/ww1/sector_ancre_juniper.json",
       "player_side": "british_commonwealth",
       "seed": 42,
       "ops": [
@@ -11371,7 +11371,7 @@
     },
     {
       "name": "defense_breach_line_loss_edges",
-      "sector_path": "game/data/ww1/sector_ancre_juniper.json",
+      "sector_path": "game/data/eras/ww1/sector_ancre_juniper.json",
       "player_side": "british_commonwealth",
       "seed": 17,
       "ops": [
@@ -12064,7 +12064,7 @@
     },
     {
       "name": "assault_phase_timeout",
-      "sector_path": "game/data/ww1/sector_ancre_juniper.json",
+      "sector_path": "game/data/eras/ww1/sector_ancre_juniper.json",
       "player_side": "british_commonwealth",
       "seed": 9,
       "ops": [
@@ -12742,7 +12742,7 @@
     },
     {
       "name": "defense_mission_time_limit_loss",
-      "sector_path": "game/data/ww1/sector_ancre_juniper.json",
+      "sector_path": "game/data/eras/ww1/sector_ancre_juniper.json",
       "player_side": "british_commonwealth",
       "seed": 23,
       "ops": [
@@ -13610,7 +13610,7 @@
     },
     {
       "name": "custom_phase_plan_complete",
-      "sector_path": "game/data/ww1/sector_ancre_juniper.json",
+      "sector_path": "game/data/eras/ww1/sector_ancre_juniper.json",
       "player_side": "british_commonwealth",
       "seed": 31,
       "ops": [
@@ -14023,7 +14023,7 @@
     },
     {
       "name": "custom_counterattack_with_no_waves",
-      "sector_path": "game/data/ww1/sector_ancre_juniper.json",
+      "sector_path": "game/data/eras/ww1/sector_ancre_juniper.json",
       "player_side": "british_commonwealth",
       "seed": 44,
       "ops": [
@@ -14900,7 +14900,7 @@
     },
     {
       "name": "defense_counterattack_wave_snapshot_round_trip",
-      "sector_path": "game/data/ww1/sector_ancre_juniper.json",
+      "sector_path": "game/data/eras/ww1/sector_ancre_juniper.json",
       "player_side": "british_commonwealth",
       "seed": 123,
       "ops": [
@@ -16087,7 +16087,7 @@
     },
     {
       "name": "assault_without_barrage_wire_states",
-      "sector_path": "game/data/ww1/sector_ancre_juniper.json",
+      "sector_path": "game/data/eras/ww1/sector_ancre_juniper.json",
       "player_side": "british_commonwealth",
       "seed": 8,
       "ops": [
