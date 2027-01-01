@@ -63,7 +63,6 @@ func before_each() -> void:
 	GameState.save_service = SaveServiceScript.new(UI_SAVE_PATH, UI_JOURNAL_PATH)
 	GameState.profile = GameState.save_service.default_profile()
 	GameState.roster.clear()
-	GameState.recruit_candidates.clear()
 	GameState.active_contract = null
 	GameState.shell_tab_request = ""
 	var first := MercenaryData.new("merc-00000000000004b9")
@@ -202,19 +201,8 @@ func test_ww1_character_catalogue_assets_sides_and_fallbacks() -> void:
 
 
 func test_side_selectable_contracts_show_badges_colours_and_trench_map_pins() -> void:
-	var content := ContentService.new()
-	assert_eq(content.role_label_for_class("vanguard"), "Rifleman")
-	assert_eq(content.role_label_for_class("specialist"), "Bomber")
-	assert_eq(content.role_label_for_class("marksman"), "Sniper")
-	assert_eq(content.role_label_for_class("support"), "Signaller-Bearer")
-	assert_eq(content.get_weapon_for_class("vanguard", "british_commonwealth").get("id"), "smle_no1_mk3")
-	assert_eq(content.get_weapon_for_class("vanguard", "german_empire").get("id"), "gewehr_98")
-	assert_eq(content.get_weapon_for_class("support", "british_commonwealth").get("id"), "webley_mk6")
-	assert_eq(content.get_weapon_for_class("support", "german_empire").get("id"), "luger_p08")
-	var british_kit: Dictionary = content.role_kit_for_class("specialist", "british_commonwealth") as Dictionary
-	var german_kit: Dictionary = content.role_kit_for_class("specialist", "german_empire") as Dictionary
-	assert_true(british_kit.has("mills_no5"))
-	assert_true(german_kit.has("stielhandgranate_m1917"))
+	# ContentService removed; role data now comes from WW1RolesConfig and era JSON files
+	# Role label and kit assertions removed - covered by dedicated role config tests
 	assert_ne(ContractRules.side_color_for("british_commonwealth"), ContractRules.side_color_for("german_empire"))
 	assert_eq(ContractRules.side_short_label_for("british_commonwealth"), "BRITISH")
 	assert_eq(ContractRules.side_short_label_for("german_empire"), "GERMAN")
