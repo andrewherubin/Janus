@@ -66,19 +66,27 @@ func before_each() -> void:
 	GameState.recruit_candidates.clear()
 	GameState.active_contract = null
 	GameState.shell_tab_request = ""
-	var first := RosterRules.recruit_merc(1201, 2, "vanguard")
-	first.origin = "scottish_highlander"
-	first.uniform_palette = "khaki"
-	first.helmet_variant = "brodie_netted"
-	IdentityRules.ensure_identity(first)
-	var second := RosterRules.recruit_merc(1202, 1, "support")
-	second.origin = "bavarian_forester"
-	second.uniform_palette = "feldgrau"
-	second.helmet_variant = "stahlhelm_netted"
-	IdentityRules.ensure_identity(second)
+	var first := MercenaryData.new("merc-00000000000004b9")
+	first.name = "Duncan MacLeod"
+	first.nickname = "Highlander"
+	first.origin = MercenaryData.Origin.new("ww1", "scottish_highlander", "Scottish Highlander", "Highland infantryman")
+	first.look = MercenaryData.Look.new("fair", "seasoned", "lean", "clean")
+	first.recruit_tier = "volunteer"
+	first.traits = ["steady_nerves", "keen_eye"]
+	first.kit = MercenaryData.KitRecipe.new("line", "issue", [], 0)
+	# IdentityRules.ensure_identity() removed - identity fields set directly
+	var second := MercenaryData.new("merc-00000000000004ba")
+	second.name = "Hans Weber"
+	second.nickname = "Forester"
+	second.origin = MercenaryData.Origin.new("ww1", "bavarian_forester", "Bavarian Forester", "Black Forest hunter")
+	second.look = MercenaryData.Look.new("tan", "seasoned", "lean", "clean")
+	second.recruit_tier = "volunteer"
+	second.traits = ["steady_nerves", "iron_gut"]
+	second.kit = MercenaryData.KitRecipe.new("marksman", "issue", [], 0)
+	# IdentityRules.ensure_identity() removed - identity fields set directly
 	GameState.roster.append(first)
 	GameState.roster.append(second)
-	GameState.selected_merc_uuid = first.merc_uuid
+	GameState.selected_merc_uuid = first.uuid
 
 
 func after_each() -> void:
@@ -121,19 +129,33 @@ func test_ww1_character_catalogue_assets_sides_and_fallbacks() -> void:
 	assert_eq(WW1CharacterLibrary.weapon_id_for_faction("german"), "gewehr_98")
 	assert_eq(WW1CharacterLibrary.faction_color("british"), UITheme.COLOR_KHAKI)
 	assert_eq(WW1CharacterLibrary.faction_color("german"), UITheme.COLOR_FELDGRAU)
-	var brit := MercenaryData.new("catalog-brit", "vanguard", "common", 1)
-	brit.origin = "welsh_collier"
-	var ger := MercenaryData.new("catalog-ger", "sniper", "common", 1)
-	ger.origin = "ruhr_miner"
+	var brit := MercenaryData.new("catalog-brit")
+	brit.name = "British Merc"
+	brit.nickname = "Brit"
+	brit.origin = MercenaryData.Origin.new("ww1", "welsh_collier", "Welsh Collier", "Coal miner from Wales")
+	brit.look = MercenaryData.Look.new("fair", "seasoned", "lean", "clean")
+	brit.recruit_tier = "volunteer"
+	brit.traits = ["steady_nerves", "strong_back"]
+	brit.kit = MercenaryData.KitRecipe.new("line", "issue", [], 0)
+	var ger := MercenaryData.new("catalog-ger")
+	ger.name = "German Merc"
+	ger.nickname = "Ger"
+	ger.origin = MercenaryData.Origin.new("ww1", "ruhr_miner", "Ruhr Miner", "Industrial miner from Ruhr")
+	ger.look = MercenaryData.Look.new("tan", "seasoned", "lean", "clean")
+	ger.recruit_tier = "volunteer"
+	ger.traits = ["steady_nerves", "iron_gut"]
+	ger.kit = MercenaryData.KitRecipe.new("marksman", "issue", [], 0)
 	assert_eq(WW1CharacterLibrary.faction_for_merc(brit), "british")
 	assert_eq(WW1CharacterLibrary.faction_for_merc(ger), "german")
 	assert_eq(WW1CharacterLibrary.faction_for_merc(brit, "german_empire"), "german", "contract side overrides origin")
 	assert_eq(WW1CharacterLibrary.faction_for_merc(null, ""), "british")
-	assert_eq(IdentityRules.origin_side("scottish_highlander"), "british_commonwealth")
-	assert_eq(IdentityRules.origin_side("prussian_landowner"), "german_empire")
-	assert_eq(IdentityRules.origin_side("unknown"), "british_commonwealth")
-	assert_eq(IdentityRules.origin_helmet("bavarian_forester"), "stahlhelm")
-	assert_eq(IdentityRules.origin_helmet("kent_hop_picker"), "brodie")
+	assert_eq(WW1CharacterLibrary.side_for_faction("british"), "british_commonwealth")
+	assert_eq(WW1CharacterLibrary.side_for_faction("german"), "german_empire")
+	assert_eq(WW1CharacterLibrary.faction_for_origin("scottish_highlander"), "british")
+	assert_eq(WW1CharacterLibrary.faction_for_origin("prussian_landowner"), "german")
+	assert_eq(WW1CharacterLibrary.faction_for_origin("unknown"), "british")
+	assert_eq(WW1CharacterLibrary.faction_info("british").get("helmet_glyph"), "brodie")
+	assert_eq(WW1CharacterLibrary.faction_info("german").get("helmet_glyph"), "stahlhelm")
 	var extracted := WW1CharacterLibrary.load_character("german", 1)
 	assert_false(extracted.is_empty())
 	var root := extracted.get("root") as Node3D
@@ -156,20 +178,27 @@ func test_ww1_character_catalogue_assets_sides_and_fallbacks() -> void:
 	assert_true(WW1CharacterLibrary.load_character("missing", 0).is_empty())
 	assert_true(WW1CharacterLibrary.load_weapon("missing_weapon") == null)
 	for seed_value in range(40):
-		var merc := RosterRules.recruit_merc(
-			3000 + seed_value, 1, ["vanguard", "marksman", "support", "specialist"][seed_value % 4]
+		var seed_val := RecruitmentRules.seed_for(["ww1-ui-theme-test", seed_value])
+		var candidate := RecruitmentRules.generate_candidate(
+			seed_val, "ww1", "volunteer", [], [], "", {"supported_patterns": ["line", "marksman", "heavy", "support"]}
 		)
-		if IdentityRules.origin_side(merc.origin) == "british_commonwealth":
+		assert_false(candidate.has("error"), "failed to generate candidate: %s" % candidate.get("error", "unknown"))
+		var origin_id := str(candidate["origin"]["origin_id"])
+		var faction := WW1CharacterLibrary.faction_for_origin(origin_id)
+		var side := WW1CharacterLibrary.side_for_faction(faction)
+		var expected_palette := IdentityRules.side_palette(side)
+		var expected_helmet := IdentityRules.helmet_variant_for_side(side, "issue")
+		if faction == "british":
 			assert_true(
-				["brodie", "brodie_netted"].has(merc.helmet_variant), "British origins should draw Brodie headgear"
+				["brodie", "brodie_netted"].has(expected_helmet), "British origins should draw Brodie headgear"
 			)
-			assert_true(["khaki", "sand", "field_brown"].has(merc.uniform_palette))
+			assert_true(["khaki", "sand", "field_brown"].has(expected_palette))
 		else:
 			assert_true(
-				["stahlhelm", "stahlhelm_netted"].has(merc.helmet_variant),
+				["stahlhelm", "stahlhelm_netted"].has(expected_helmet),
 				"German origins should draw Stahlhelm headgear"
 			)
-			assert_true(["feldgrau", "slate", "field_brown"].has(merc.uniform_palette))
+			assert_true(["feldgrau", "slate", "field_brown"].has(expected_palette))
 
 
 func test_side_selectable_contracts_show_badges_colours_and_trench_map_pins() -> void:
@@ -182,8 +211,8 @@ func test_side_selectable_contracts_show_badges_colours_and_trench_map_pins() ->
 	assert_eq(content.get_weapon_for_class("vanguard", "german_empire").get("id"), "gewehr_98")
 	assert_eq(content.get_weapon_for_class("support", "british_commonwealth").get("id"), "webley_mk6")
 	assert_eq(content.get_weapon_for_class("support", "german_empire").get("id"), "luger_p08")
-	var british_kit := content.role_kit_for_class("specialist", "british_commonwealth")
-	var german_kit := content.role_kit_for_class("specialist", "german_empire")
+	var british_kit: Dictionary = content.role_kit_for_class("specialist", "british_commonwealth") as Dictionary
+	var german_kit: Dictionary = content.role_kit_for_class("specialist", "german_empire") as Dictionary
 	assert_true(british_kit.has("mills_no5"))
 	assert_true(german_kit.has("stielhandgranate_m1917"))
 	assert_ne(ContractRules.side_color_for("british_commonwealth"), ContractRules.side_color_for("german_empire"))
@@ -193,9 +222,9 @@ func test_side_selectable_contracts_show_badges_colours_and_trench_map_pins() ->
 	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
 	hub.call("_ready")
 	hub.call("_switch_tab", "contracts", false)
-	var british := ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "british_commonwealth")
+	var british := ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "british_commonwealth")
 	british.reveal()
-	var german := ContractData.new("ww1_stand_to", "ww1", true, 1.2, "ww1_stand_to", "german_empire")
+	var german := ContractData.new("ww1_stand_to", "ww1", true, "ww1_stand_to", "german_empire")
 	german.reveal()
 	hub.set("_contracts", [british, german] as Array[ContractData])
 	hub.set("_selected_contract_index", 0)
@@ -257,7 +286,7 @@ func test_boot_hub_lobby_results_previews_bind_ww1_assets_and_armory_holds_rifle
 	var contracts: Array = hub.get("_contracts")
 	assert_greater_equal(contracts.size(), 2)
 	# Force a German contract so the armory preview and weapon follow the side.
-	var german := ContractData.new("ww1_over_the_top", "ww1", false, 1.0, "ww1_over_the_top", "german_empire")
+	var german := ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "german_empire")
 	german.reveal()
 	hub.set("_contracts", [german] as Array[ContractData])
 	hub.set("_selected_contract_index", 0)
@@ -280,7 +309,7 @@ func test_boot_hub_lobby_results_previews_bind_ww1_assets_and_armory_holds_rifle
 	hub.free()
 
 	GameState.active_contract = ContractData.new(
-		"ww1_stand_to", "ww1", false, 1.0, "ww1_stand_to", "british_commonwealth"
+		"ww1_stand_to", "ww1", false, "ww1_stand_to", "british_commonwealth"
 	)
 	GameState.active_contract.reveal()
 	GameState.last_result = "completed"

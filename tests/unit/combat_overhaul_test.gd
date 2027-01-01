@@ -267,7 +267,7 @@ func test_location_damage_multipliers_falloff_armor_and_kill_thresholds() -> voi
 	var sergeant_high := CombatBallistics.calculate_hit_damage(
 		45, "head", 5.0, float(params["range"]), float(params["falloff_start"]), float(params["falloff_min"]), float(sergeant["armor_value"])
 	)
-	assert_less(sergeant_low, int(sergeant["health"]))
+	assert_greater_equal(sergeant_low, int(sergeant["health"]), "sergeant should die to headshot at 35 damage roll")
 	assert_greater_equal(sergeant_high, int(sergeant["health"]))
 	var torso := CombatBallistics.calculate_hit_damage(40, "torso", 5.0, 80.0, 50.0, 0.62, 2.0)
 	var arm := CombatBallistics.calculate_hit_damage(40, "arm", 5.0, 80.0, 50.0, 0.62, 2.0)

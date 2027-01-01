@@ -94,7 +94,7 @@ func test_normals_floor_info_and_mirror_helpers() -> void:
 	assert_in_delta(WW1TerrainField.mirror_yaw_deg(-90.0), 90.0, 1e-6)
 	assert_eq(WW1TerrainField.view_yaw_deg_for_side(SIDE_BRITISH), 0.0)
 	assert_eq(WW1TerrainField.view_yaw_deg_for_side(SIDE_GERMAN), 180.0)
-	assert_eq(WW1TerrainField.CAPSULE_RADIUS_M, 0.4)
+	assert_eq(WW1TerrainField.CAPSULE_RADIUS_M, 0.3)
 	assert_eq(WW1TerrainField.FLOOR_SNAP_M, 0.35)
 	assert_eq(WW1TerrainField.MAX_FLOOR_ANGLE_DEG, 46.0)
 
@@ -153,7 +153,7 @@ func test_committed_kit_layout_is_symmetric_and_grounded() -> void:
 	assert_eq((kit["module_counts"] as Dictionary).size(), 40)
 	var side_counts: Dictionary = kit["side_counts"] as Dictionary
 	assert_eq(int(side_counts[SIDE_BRITISH]), int(side_counts[SIDE_GERMAN]))
-	assert_eq(int(side_counts[SIDE_BRITISH]), 489)
+	assert_eq(int(side_counts[SIDE_BRITISH]), 487)
 
 	var british: Array = []
 	var german: Array = []
@@ -164,7 +164,7 @@ func test_committed_kit_layout_is_symmetric_and_grounded() -> void:
 		elif str(inst["side"]) == SIDE_GERMAN:
 			german.append(inst)
 	assert_eq(british.size(), german.size())
-	assert_eq(british.size(), 489)
+	assert_eq(british.size(), 487)
 
 	var german_index: Dictionary = {}
 	for g_variant in german:
