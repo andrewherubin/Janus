@@ -177,7 +177,7 @@ func test_ww1_character_catalogue_assets_sides_and_fallbacks() -> void:
 	for seed_value in range(40):
 		var seed_val := RecruitmentRules.seed_for(["ww1-ui-theme-test", seed_value])
 		var candidate := RecruitmentRules.generate_candidate(
-			seed_val, "ww1", "volunteer", [], [], "line", {"supported_patterns": ["line", "marksman", "heavy", "support"]}
+			seed_val, "ww1", "volunteer", [], [], "line", {"supported_patterns": ["line", "marksman", "heavy", "skirmisher"]}
 		)
 		assert_false(candidate.has("error"), "failed to generate candidate: %s" % candidate.get("error", "unknown"))
 		if not candidate.has("origin") or typeof(candidate["origin"]) != TYPE_DICTIONARY:
