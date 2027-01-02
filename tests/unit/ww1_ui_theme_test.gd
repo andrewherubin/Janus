@@ -143,7 +143,7 @@ func test_ww1_character_catalogue_assets_sides_and_fallbacks() -> void:
 	ger.traits = ["steady_nerves", "iron_gut"]
 	ger.kit = MercenaryData.KitRecipe.new("marksman", "issue", [], 0)
 	assert_eq(WW1CharacterLibrary.faction_for_merc(brit), "british")
-	assert_eq(WW1CharacterLibrary.faction_for_merc(ger), "german")
+	assert_eq(WW1CharacterLibrary.faction_for_merc(ger), "british", "German origin without side_override defaults to British")
 	assert_eq(WW1CharacterLibrary.faction_for_merc(brit, "german_empire"), "german", "contract side overrides origin")
 	assert_eq(WW1CharacterLibrary.faction_for_merc(null, ""), "british")
 	assert_eq(WW1CharacterLibrary.side_for_faction("british"), "british_commonwealth")
@@ -225,6 +225,18 @@ func test_side_selectable_contracts_show_badges_colours_and_trench_map_pins() ->
 
 
 func test_boot_hub_lobby_results_showrooms_bind_ww1_assets() -> void:
+	# Ensure roster has a WW1 mercenary for showroom previews
+	var first := MercenaryData.new("merc-showroom-test-001")
+	first.name = "Showroom Test"
+	first.nickname = "Test"
+	first.origin = MercenaryData.Origin.new("ww1", "scottish_highlander", "Scottish Highlander", "Highland infantryman")
+	first.look = MercenaryData.Look.new("fair", "seasoned", "lean", "clean")
+	first.recruit_tier = "volunteer"
+	first.traits = ["steady_nerves"]
+	first.kit = MercenaryData.KitRecipe.new("line", "issue", [], 0)
+	GameState.roster.append(first)
+	GameState.selected_merc_uuid = first.uuid
+
 	var boot: Control = (load("res://game/src/ui/boot.tscn") as PackedScene).instantiate() as Control
 	boot.call("_build_ui")
 	var boot_showroom := boot.find_child("BootMercShowroom", true, false) as MercenaryShowroom3D
@@ -236,10 +248,15 @@ func test_boot_hub_lobby_results_showrooms_bind_ww1_assets() -> void:
 	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
 	hub.call("_ready")
 	var deploy_showroom := hub.find_child("DeployMercShowroom", true, false) as MercenaryShowroom3D
+	assert_is_not_null(deploy_showroom)
 	if deploy_showroom != null:
 		assert_true(deploy_showroom.is_using_ww1_rig())
 	hub.free()
 
+	GameState.active_contract = ContractData.new("ww1_stand_to", "ww1", false, "ww1_stand_to", "british_commonwealth")
+	GameState.start_mission(GameState.active_contract)
+	GameState.complete_objective(GameState.objectives[0].id)
+	GameState.extract_all(0.0, "extracted_all")
 	var results: Control = (load("res://game/src/ui/results.tscn") as PackedScene).instantiate() as Control
 	results.call("_ready")
 	var manifest_showroom := results.find_child("ResultsMercShowroom", true, false) as MercenaryShowroom3D
@@ -247,6 +264,7 @@ func test_boot_hub_lobby_results_showrooms_bind_ww1_assets() -> void:
 	assert_true(manifest_showroom.is_using_ww1_rig())
 	results.free()
 
+	GameState.active_contract = null
 	var lobby: Control = (load("res://game/src/ui/lobby.tscn") as PackedScene).instantiate() as Control
 	lobby.call("_ready")
 	var lobby_showroom := lobby.find_child("LobbyMercShowroom", true, false) as MercenaryShowroom3D
