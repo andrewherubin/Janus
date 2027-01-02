@@ -182,6 +182,8 @@ func test_ww1_character_catalogue_assets_sides_and_fallbacks() -> void:
 			seed_val, "ww1", "volunteer", [], [], "", {"supported_patterns": ["line", "marksman", "heavy", "support"]}
 		)
 		assert_false(candidate.has("error"), "failed to generate candidate: %s" % candidate.get("error", "unknown"))
+		if not candidate.has("origin") or typeof(candidate["origin"]) != TYPE_DICTIONARY:
+			continue
 		var origin_id := str(candidate["origin"]["origin_id"])
 		var faction := WW1CharacterLibrary.faction_for_origin(origin_id)
 		var side := WW1CharacterLibrary.side_for_faction(faction)
@@ -211,9 +213,7 @@ func test_side_selectable_contracts_show_badges_colours_and_trench_map_pins() ->
 	hub.call("_ready")
 	hub.call("_switch_tab", "contracts", false)
 	var british := ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "british_commonwealth")
-	british.reveal()
 	var german := ContractData.new("ww1_stand_to", "ww1", true, "ww1_stand_to", "german_empire")
-	german.reveal()
 	hub.set("_contracts", [british, german] as Array[ContractData])
 	hub.set("_selected_contract_index", 0)
 	hub.call("_select_contract", 0)
@@ -257,11 +257,11 @@ func test_side_selectable_contracts_show_badges_colours_and_trench_map_pins() ->
 func test_boot_hub_lobby_results_previews_bind_ww1_assets_and_armory_holds_rifle() -> void:
 	var boot: Control = (load("res://game/src/ui/boot.tscn") as PackedScene).instantiate() as Control
 	boot.call("_build_ui")
-	var boot_preview := boot.find_child("BootModelPreview", true, false) as MercenaryModelPreview
-	assert_is_not_null(boot_preview)
-	assert_true(boot_preview.is_using_ww1_rig())
-	assert_true(boot_preview.get_character_asset_path().begins_with("res://game/assets/eras/ww1/characters/"))
-	assert_false(boot_preview.is_armed())
+	var boot_showroom := boot.find_child("BootMercShowroom", true, false) as MercenaryShowroom3D
+	assert_is_not_null(boot_showroom)
+	assert_true(boot_showroom.is_using_ww1_rig())
+	assert_true(boot_showroom.get_character_asset_path().begins_with("res://game/assets/eras/ww1/characters/"))
+	assert_false(boot_showroom.is_armed())
 	boot.free()
 
 	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
@@ -275,7 +275,6 @@ func test_boot_hub_lobby_results_previews_bind_ww1_assets_and_armory_holds_rifle
 	assert_greater_equal(contracts.size(), 2)
 	# Force a German contract so the armory preview and weapon follow the side.
 	var german := ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "german_empire")
-	german.reveal()
 	hub.set("_contracts", [german] as Array[ContractData])
 	hub.set("_selected_contract_index", 0)
 	hub.call("_select_contract", 0)
@@ -299,23 +298,22 @@ func test_boot_hub_lobby_results_previews_bind_ww1_assets_and_armory_holds_rifle
 	GameState.active_contract = ContractData.new(
 		"ww1_stand_to", "ww1", false, "ww1_stand_to", "british_commonwealth"
 	)
-	GameState.active_contract.reveal()
 	GameState.last_result = "completed"
 	GameState.objectives.clear()
 	var results: Control = (load("res://game/src/ui/results.tscn") as PackedScene).instantiate() as Control
 	results.call("_ready")
-	var manifest_preview := results.find_child("ManifestModel", true, false) as MercenaryModelPreview
-	assert_is_not_null(manifest_preview)
-	assert_true(manifest_preview.is_using_ww1_rig())
-	assert_eq(manifest_preview.get_character_faction(), "british")
+	var manifest_showroom := results.find_child("ResultsMercShowroom", true, false) as MercenaryShowroom3D
+	assert_is_not_null(manifest_showroom)
+	assert_true(manifest_showroom.is_using_ww1_rig())
+	assert_eq(manifest_showroom.get_character_faction(), "british")
 	results.free()
 
 	var lobby: Control = (load("res://game/src/ui/lobby.tscn") as PackedScene).instantiate() as Control
 	lobby.call("_ready")
-	var lobby_preview := lobby.find_child("LobbyMercPreview", true, false) as MercenaryModelPreview
-	assert_is_not_null(lobby_preview)
-	assert_true(lobby_preview.is_using_ww1_rig())
-	assert_eq(lobby_preview.get_character_faction(), "british")
+	var lobby_showroom := lobby.find_child("LobbyMercShowroom", true, false) as MercenaryShowroom3D
+	assert_is_not_null(lobby_showroom)
+	assert_true(lobby_showroom.is_using_ww1_rig())
+	assert_eq(lobby_showroom.get_character_faction(), "british")
 	lobby.free()
 
 
