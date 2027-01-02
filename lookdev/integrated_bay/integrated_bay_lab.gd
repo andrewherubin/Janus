@@ -14,11 +14,11 @@ extends Node3D
 ## With no args: interactive window, keys 1-8 switch stations, F3 toggles the
 ## debug performance overlay, Esc quits.
 
-const TERRAIN_DIR := "res://game/assets/ww1/terrain/"
-const KIT_DIR := "res://game/assets/ww1/trench_kit/"
-const CHAR_DIR := "res://game/assets/ww1/characters/"
-const WEAPON_DIR := "res://game/assets/ww1/weapons/"
-const GRIP_POSES_PATH := "res://game/assets/ww1/characters/grip_poses.json"
+const TERRAIN_DIR := "res://game/assets/eras/ww1/terrain/"
+const KIT_DIR := "res://game/assets/eras/ww1/trench_kit/"
+const CHAR_DIR := "res://game/assets/eras/ww1/characters/"
+const WEAPON_DIR := "res://game/assets/eras/ww1/weapons/"
+const GRIP_POSES_PATH := "res://game/assets/eras/ww1/characters/grip_poses.json"
 const SHADER_TERRAIN := "res://game/shaders/ww1/terrain_ww1.gdshader"
 const SHADER_WATER := "res://game/shaders/ww1/water_puddle.gdshader"
 const SHADER_SKY_FALLBACK := "res://game/shaders/overcast_sky.gdshader"

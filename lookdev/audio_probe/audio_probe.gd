@@ -27,7 +27,7 @@ func _check(name: String, ok: bool, details: String = "") -> void:
 func _load_manifest() -> bool:
 	var base := ProjectSettings.globalize_path("res://")
 	repo_root = base.path_join("../..").simplify_path()
-	var manifest_path := repo_root.path_join("game/assets/ww1/audio/ww1_audio_manifest.json")
+	var manifest_path := repo_root.path_join("game/assets/eras/ww1/audio/ww1_audio_manifest.json")
 	if not FileAccess.file_exists(manifest_path):
 		_check("manifest_exists", false, manifest_path)
 		return false

@@ -6,7 +6,7 @@ craters, a muddy track, splat/control maps, water bodies and prebuilt meshes
 for the Gate 1 look-dev lab. All geometry, masks and noise are deterministic
 from SEED; no third-party packages are required.
 
-Outputs (to --out, default game/assets/ww1/terrain):
+Outputs (to --out, default game/assets/eras/ww1/terrain):
   terrain_patch_128m.height16.bin  257x257 little-endian uint16 heights
   terrain_patch_128m.meta.json     bounds, water bodies, trench metrics
   terrain_patch_128m.splat_hero.bin 512x512 RGBA8 [mud, clay, earth, wetness]
@@ -39,7 +39,7 @@ NOISE_RES = 512
 MIN_H = -4.0
 MAX_H = 6.0
 MESH_MAGIC = b"JTM1"
-DEFAULT_OUT = Path(__file__).resolve().parents[2] / "game" / "assets" / "ww1" / "terrain"
+DEFAULT_OUT = Path(__file__).resolve().parents[2] / "game" / "assets" / "eras" / "ww1" / "terrain"
 
 # Trench cross-section parameters (metres); validated against WW1 standards.
 BAY_DEPTH = 2.30

@@ -583,7 +583,7 @@ def _map_tool(path: str, builder: _PlanBuilder) -> bool:
 def _map_assets(path: str, builder: _PlanBuilder) -> bool:
     if not path.startswith("game/assets/"):
         return False
-    if path.startswith("game/assets/ww1/audio/"):
+    if path.startswith("game/assets/eras/ww1/audio/"):
         builder.py(
             "game/tests/unit/tools/test_ww1_audio_manifest.py",
             "game/tests/unit/tools/test_build_audio_assets.py",
@@ -595,7 +595,7 @@ def _map_assets(path: str, builder: _PlanBuilder) -> bool:
             "tests/unit/ww1_feel_audio_integration_test.gd",
         )
         return True
-    if path.startswith("game/assets/ww1/animations/"):
+    if path.startswith("game/assets/eras/ww1/animations/"):
         builder.py("game/tests/unit/tools/test_ww1_anim_library.py")
         builder.gd(
             "tests/unit/ww1_animation_library_test.gd",
@@ -603,11 +603,11 @@ def _map_assets(path: str, builder: _PlanBuilder) -> bool:
             "tests/unit/ww1_feel_lab_fixture_test.gd",
         )
         return True
-    if path.startswith("game/assets/ww1/pocket/"):
+    if path.startswith("game/assets/eras/ww1/pocket/"):
         builder.py("game/tests/unit/tools/test_ww1_pocket.py")
         builder.gd("tests/unit/ww1_terrain_field_test.gd")
         return True
-    if path.startswith("game/assets/ww1/"):
+    if path.startswith("game/assets/eras/ww1/"):
         builder.py(
             "game/tests/unit/tools/test_next_era_standards.py",
             "game/tests/unit/tools/test_ww1_perf_budgets.py",

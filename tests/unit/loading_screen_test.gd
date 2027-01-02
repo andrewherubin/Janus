@@ -52,13 +52,25 @@ func test_loading_rules_progress_helpers_stage_labels_and_messages() -> void:
 	assert_eq(LoadingRules.percent(0.0), 0)
 	assert_eq(LoadingRules.percent(0.505), 51)
 	assert_eq(LoadingRules.percent(2.0), 100)
-	assert_eq(LoadingRules.stage_label_for_path("res://game/assets/ww1/characters/british/british_rifleman_lod0.glb"), "Loading era character assets")
-	assert_eq(LoadingRules.stage_label_for_path("res://game/assets/audio/ui_confirm.wav"), "Loading audio beds and cues")
-	assert_eq(LoadingRules.stage_label_for_path("res://game/shaders/post_process.gdshader"), "Compiling mission shaders")
+	assert_eq(
+		LoadingRules.stage_label_for_path("res://game/assets/eras/ww1/characters/british/british_rifleman_lod0.glb"),
+		"Loading era character assets"
+	)
+	assert_eq(
+		LoadingRules.stage_label_for_path("res://game/assets/audio/ui_confirm.wav"), "Loading audio beds and cues"
+	)
+	assert_eq(
+		LoadingRules.stage_label_for_path("res://game/shaders/post_process.gdshader"), "Compiling mission shaders"
+	)
 	assert_eq(LoadingRules.stage_label_for_path("res://game/data/missions.json"), "Reading local content tables")
 	assert_eq(LoadingRules.stage_label_for_path("res://game/src/ui/mission.tscn"), "Preparing mission scenes and world")
-	assert_eq(LoadingRules.stage_label_for_path("res://game/src/ui/mission_flow.tscn"), "Preparing mission scenes and world")
-	assert_eq(LoadingRules.stage_label_for_path("res://game/assets/ww1/pocket/pocket.meta.json"), "Preparing terrain, models and animation assets")
+	assert_eq(
+		LoadingRules.stage_label_for_path("res://game/src/ui/mission_flow.tscn"), "Preparing mission scenes and world"
+	)
+	assert_eq(
+		LoadingRules.stage_label_for_path("res://game/assets/eras/ww1/pocket/pocket.meta.json"),
+		"Preparing terrain, models and animation assets"
+	)
 	assert_eq(LoadingRules.stage_label_for_path("res://game/other.tres"), "Preparing deployment resources")
 	assert_true(LoadingRules.failure_message("").contains("failed"))
 	assert_true(LoadingRules.failure_message("disk error").contains("disk error"))
@@ -92,20 +104,20 @@ func test_planned_resources_cover_mission_shaders_characters_audio_and_content()
 	assert_true(has_character, "loading plan should include era character assets")
 	assert_true(has_ww1_character, "loading plan should include committed WW1 British/German soldier assets")
 	for required_path in [
-		"res://game/assets/ww1/characters/british/british_rifleman_lod0.glb",
-		"res://game/assets/ww1/characters/british/british_rifleman_lod1.glb",
-		"res://game/assets/ww1/characters/german/german_rifleman_lod0.glb",
-		"res://game/assets/ww1/characters/german/german_rifleman_lod1.glb",
-		"res://game/assets/ww1/animations/ww1_animation_library.res",
-		"res://game/assets/ww1/pocket/pocket.meta.json",
-		"res://game/assets/ww1/terrain/manifest.json",
-		"res://game/assets/ww1/audio/ww1_audio_manifest.json",
-		"res://game/assets/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod0.glb",
+		"res://game/assets/eras/ww1/characters/british/british_rifleman_lod0.glb",
+		"res://game/assets/eras/ww1/characters/british/british_rifleman_lod1.glb",
+		"res://game/assets/eras/ww1/characters/german/german_rifleman_lod0.glb",
+		"res://game/assets/eras/ww1/characters/german/german_rifleman_lod1.glb",
+		"res://game/assets/eras/ww1/animations/ww1_animation_library.res",
+		"res://game/assets/eras/ww1/pocket/pocket.meta.json",
+		"res://game/assets/eras/ww1/terrain/manifest.json",
+		"res://game/assets/eras/ww1/audio/ww1_audio_manifest.json",
+		"res://game/assets/eras/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod0.glb",
 	]:
 		assert_has(paths, required_path)
 	var content_paths := LoadingRules.category_paths_for_contract(contract, "content")
-	assert_true(content_paths.has("res://game/data/ww1/sector_ancre_juniper.json"))
-	assert_true(content_paths.has("res://game/data/ww1/roles_ww1.json"))
+	assert_true(content_paths.has("res://game/data/eras/ww1/sector_ancre_juniper.json"))
+	assert_true(content_paths.has("res://game/data/eras/ww1/roles_ww1.json"))
 	assert_true(content_paths.has("res://game/data/era_profiles.json"))
 	for content_path in content_paths:
 		assert_true(FileAccess.file_exists(content_path), "content file should exist: %s" % content_path)
@@ -124,7 +136,9 @@ func test_planned_resources_cover_mission_shaders_characters_audio_and_content()
 
 
 func test_loading_screen_headless_fast_path_progress_and_handoff() -> void:
-	GameState.active_contract = ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "german_empire")
+	GameState.active_contract = ContractData.new(
+		"ww1_over_the_top", "ww1", false, "ww1_over_the_top", "german_empire"
+	)
 	var screen: Control = (load("res://game/src/ui/loading.tscn") as PackedScene).instantiate() as Control
 	screen.call("_ready")
 	assert_true(screen.call("is_complete"))
@@ -147,12 +161,16 @@ func test_loading_screen_headless_fast_path_progress_and_handoff() -> void:
 	assert_eq(contract_chip.get_meta("chip_color"), ContractRules.side_color_for("german_empire"))
 	assert_is_null(screen.find_child("LoadingTipLabel", true, false), "loading screen should stay concise")
 	assert_eq(str(screen.get_meta("last_scene_target", "")), LoadingRules.mission_scene_for(GameState.active_contract))
-	assert_eq(int((screen.get("_requested_paths") as Array).size()), 0, "headless fast path must not start threaded waits")
+	assert_eq(
+		int((screen.get("_requested_paths") as Array).size()), 0, "headless fast path must not start threaded waits"
+	)
 	screen.free()
 
 
 func test_loading_screen_failure_state_retry_and_return_to_command() -> void:
-	GameState.active_contract = ContractData.new("ww1_stand_to", "ww1", true, "ww1_stand_to", "british_commonwealth")
+	GameState.active_contract = ContractData.new(
+		"ww1_stand_to", "ww1", true, "ww1_stand_to", "british_commonwealth"
+	)
 	var screen: Control = (load("res://game/src/ui/loading.tscn") as PackedScene).instantiate() as Control
 	screen.set("handoff_enabled", false)
 	screen.call("_build_ui")
@@ -194,16 +212,44 @@ func test_loading_screen_failure_state_retry_and_return_to_command() -> void:
 
 
 func test_lobby_and_multiplayer_tab_route_started_session_through_loading() -> void:
-	var service = load("res://game/src/app/save_service.gd").new("user://test_loading_save.json", "user://test_loading_journal.json")
+	var service = load("res://game/src/app/save_service.gd").new(
+		"user://test_loading_save.json", "user://test_loading_journal.json"
+	)
 	GameState.save_service = service
-	GameState.new_profile(false)
-	GameState.active_contract = ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "british_commonwealth")
+	GameState.profile = service.default_profile()
+	GameState.roster.clear()
+	var merc := MercenaryData.new("merc-0000000000001337")
+	merc.name = "Test Mercenary"
+	merc.nickname = "Tester"
+	merc.origin = MercenaryData.Origin.new("ww1", "scottish_highlander", "Scottish Highlander", "Highland infantryman")
+	merc.look = MercenaryData.Look.new("fair", "seasoned", "lean", "clean")
+	merc.recruit_tier = "volunteer"
+	merc.traits = ["steady_nerves", "keen_eye"]
+	merc.kit = MercenaryData.KitRecipe.new("signaller", "issue", [], 0)
+	GameState.roster.append(merc)
+	GameState.selected_merc_uuid = merc.uuid
+	GameState.active_contract = ContractData.new(
+		"ww1_over_the_top", "ww1", false, "ww1_over_the_top", "british_commonwealth"
+	)
+	GameState.mission_started = false
+	GameState.objectives.clear()
+
+	var lobby: Control = (load("res://game/src/ui/lobby.tscn") as PackedScene).instantiate() as Control
+	lobby.call("_ready")
+	lobby.call("_on_mission_started", "ww1_over_the_top")
+	assert_true(GameState.mission_started, "lobby start should mark mission started")
+	assert_eq(str(lobby.get_meta("last_scene_target", "")), "res://game/src/ui/loading.tscn")
+	lobby.free()
+
+	GameState.active_contract = ContractData.new(
+		"ww1_over_the_top", "ww1", false, "ww1_over_the_top", "british_commonwealth"
+	)
 	GameState.mission_started = false
 	GameState.objectives.clear()
 	var shell: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
 	shell.call("_ready")
 	shell.call("_switch_tab", "lan", false)
-	var panel := shell.get("_lobby_panel") as LobbyPanel
+	var panel: LobbyPanel = shell.get("_lobby_panel") as LobbyPanel
 	assert_is_not_null(panel)
 	assert_is_not_null(shell.find_child("HostButton", true, false))
 	assert_is_not_null(shell.find_child("StartButton", true, false))
@@ -212,6 +258,11 @@ func test_lobby_and_multiplayer_tab_route_started_session_through_loading() -> v
 	assert_true(GameState.mission_started)
 	assert_eq(str(shell.get_meta("last_scene_target", "")), "res://game/src/ui/loading.tscn")
 	shell.free()
-	for path in ["user://test_loading_save.json", "user://test_loading_journal.json", "user://test_loading_save.json.tmp", "user://test_loading_journal.json.tmp"]:
+	for path in [
+		"user://test_loading_save.json",
+		"user://test_loading_journal.json",
+		"user://test_loading_save.json.tmp",
+		"user://test_loading_journal.json.tmp"
+	]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

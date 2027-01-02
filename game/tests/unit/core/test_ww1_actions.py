@@ -80,7 +80,7 @@ class TestStandardsParity:
 
     def test_data_overrides_match_core_profiles(self):
         roles_doc = json.loads(
-            (ROOT / "game" / "data" / "ww1" / "roles_ww1.json").read_text(encoding="utf-8")
+            (ROOT / "game" / "data" / "eras" / "ww1" / "roles_ww1.json").read_text(encoding="utf-8")
         )
         for weapon_id in roles_doc["weapon_roster"]:
             profile = actions_for(weapon_id)

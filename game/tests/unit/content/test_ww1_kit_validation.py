@@ -33,7 +33,7 @@ from content.ww1_validation import (
 )
 
 ROOT = Path(__file__).resolve().parents[4]
-WW1_DIR = ROOT / "game" / "data" / "ww1"
+WW1_DIR = ROOT / "game" / "data" / "eras" / "ww1"
 PATTERNS_PATH = ROOT / "game" / "data" / "kit_patterns.json"
 KIT_PATH = WW1_DIR / "kit_ww1.json"
 SECTOR_PATH = WW1_DIR / "sector_ancre_juniper.json"
@@ -549,17 +549,17 @@ def test_mission_validation_without_sector_context_accepts_extensions() -> None:
 
 def test_era_registry_kit_paths_and_loading_plan() -> None:
     registry = EraRegistry.from_file()
-    assert registry.kit_manifest_path() == "res://game/data/ww1/kit_ww1.json"
+    assert registry.kit_manifest_path() == "res://game/data/eras/ww1/kit_ww1.json"
     assert registry.kit_patterns_path() == "res://game/data/kit_patterns.json"
-    assert registry.catalog_path("kit") == "res://game/data/ww1/kit_ww1.json"
+    assert registry.catalog_path("kit") == "res://game/data/eras/ww1/kit_ww1.json"
     plan = registry.build_loading_plan(
         {"id": "ww1_over_the_top", "era": "ww1", "kind": "assault"}
     )
-    assert plan["kit_manifest"] == "res://game/data/ww1/kit_ww1.json"
+    assert plan["kit_manifest"] == "res://game/data/eras/ww1/kit_ww1.json"
     assert plan["kit_patterns"] == "res://game/data/kit_patterns.json"
     content_paths = {unit["path"] for unit in plan["units"]}
     assert "res://game/data/kit_patterns.json" in content_paths
-    assert "res://game/data/ww1/kit_ww1.json" in content_paths
+    assert "res://game/data/eras/ww1/kit_ww1.json" in content_paths
     raw = load_era_profiles()
     del raw["profiles"]["ww1"]["content"]["catalogs"]["kit_patterns"]
     fallback_registry = EraRegistry(raw)

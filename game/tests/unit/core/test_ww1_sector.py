@@ -26,8 +26,8 @@ from core.ww1_sector import (
 )
 
 ROOT = Path(__file__).resolve().parents[4]
-SECTOR_PATH = ROOT / "game" / "data" / "ww1" / "sector_ancre_juniper.json"
-MISSIONS_PATH = ROOT / "game" / "data" / "ww1" / "missions_ww1.json"
+SECTOR_PATH = ROOT / "game" / "data" / "eras" / "ww1" / "sector_ancre_juniper.json"
+MISSIONS_PATH = ROOT / "game" / "data" / "eras" / "ww1" / "missions_ww1.json"
 BRITISH = "british_commonwealth"
 GERMAN = "german_empire"
 ASSAULT = "ww1_over_the_top"

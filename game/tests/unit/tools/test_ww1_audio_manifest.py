@@ -313,7 +313,7 @@ def test_committed_manifest_validates_with_expected_p0_coverage():
 
 def test_manifest_has_single_canonical_game_asset_path():
     assert MANIFEST_REL == Path(spec.MANIFEST_REL_PATH)
-    assert spec.MANIFEST_REL_PATH == "game/assets/ww1/audio/ww1_audio_manifest.json"
+    assert spec.MANIFEST_REL_PATH == "game/assets/eras/ww1/audio/ww1_audio_manifest.json"
     assert spec.MANIFEST_RES_PATH == "res://" + spec.MANIFEST_REL_PATH
     assert (REPO_ROOT / MANIFEST_REL).is_file()
     assert not (REPO_ROOT / "tools/ww1_audio/audio_manifest.json").exists()

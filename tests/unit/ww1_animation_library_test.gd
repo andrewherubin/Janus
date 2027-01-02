@@ -5,8 +5,8 @@ extends "res://tests/framework/test_case.gd"
 ## matches the manifest, tracks target the 53-bone skeleton paths without
 ## scale tracks, keys are valid and loop clips are seam-clean.
 
-const LIB_PATH := "res://game/assets/ww1/animations/ww1_animation_library.res"
-const MANIFEST_PATH := "res://game/assets/ww1/animations/manifest.json"
+const LIB_PATH := "res://game/assets/eras/ww1/animations/ww1_animation_library.res"
+const MANIFEST_PATH := "res://game/assets/eras/ww1/animations/manifest.json"
 const TRACK_PREFIX := "Armature/Skeleton3D:"
 const REQUIRED_CLIPS: Array[String] = [
 	"idle_unarmed", "walk_fwd", "jog_fwd", "sprint_fwd", "crouch_idle", "crouch_walk_fwd",
@@ -178,7 +178,7 @@ func test_keyframes_are_valid_and_loops_are_seam_clean() -> void:
 
 func test_manifest_provenance_files_and_budgets() -> void:
 	var manifest: Dictionary = _load_manifest()
-	var base := "res://game/assets/ww1/animations/"
+	var base := "res://game/assets/eras/ww1/animations/"
 	var lib_info: Dictionary = manifest.get("library", {})
 	assert_less(float(lib_info.get("animation_pack_mb_used", 99.0)), float(lib_info.get("animation_pack_mb_limit", 15.0)), "animation pack stays within 15 MB budget")
 	assert_less_equal(int(lib_info.get("max_tracks_per_clip", 999)), 100, "track budget <= 100")

@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple
 
-DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "ww1"
+DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "eras" / "ww1"
 
 SIDES = ("british_commonwealth", "german_empire")
 ANCHOR_SIDE = "british_commonwealth"
@@ -83,7 +83,7 @@ REQUIRED_NODE_ROLES = ("front_line", "rear_staging", "front_bay_1", "front_bay_2
 
 KIT_SCHEMA = "janus-era-kit-v1"
 KIT_PATTERNS_SCHEMA = "janus-kit-patterns-v1"
-KIT_PATTERNS_PATH = DATA_DIR.parent / "kit_patterns.json"
+KIT_PATTERNS_PATH = DATA_DIR.parent.parent / "kit_patterns.json"
 KIT_CAPABILITY_IDS = (
     "assault",
     "overwatch",

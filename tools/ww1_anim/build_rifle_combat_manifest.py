@@ -8,8 +8,8 @@ Pure stdlib; deterministic for the same inputs.
 Usage:
   python tools/ww1_anim/build_rifle_combat_manifest.py \
     --src <authored json> \
-    --library game/assets/ww1/animations/ww1_rifle_combat_library.res \
-    --out-dir game/assets/ww1/animations
+    --library game/assets/eras/ww1/animations/ww1_rifle_combat_library.res \
+    --out-dir game/assets/eras/ww1/animations
 """
 
 from __future__ import annotations
@@ -129,7 +129,7 @@ def build_manifest(src_doc: Dict, library_path: Path, out_dir: Path) -> Dict:
     license_text = f"""Janus WW1 third-person rifle combat animation library
 =====================================================
 
-Asset folder: game/assets/ww1/animations
+Asset folder: game/assets/eras/ww1/animations
 Library:      ww1_rifle_combat_library.res (AnimationLibrary, {len(clips)} clips)
 Built by:     tools/ww1_anim/author_rifle_combat.gd,
               tools/ww1_anim/build_rifle_combat_library.gd,
@@ -145,11 +145,11 @@ under CC0-1.0 (public domain dedication).
 Basis assets (all CC0-1.0, committed in this repository)
 --------------------------------------------------------
 - British/German 53-bone MPFB2 game_engine character rigs and grip_poses.json
-  v3 weapon_fit solves (game/assets/ww1/characters, CC0-1.0).
+  v3 weapon_fit solves (game/assets/eras/ww1/characters, CC0-1.0).
 - SMLE No.1 MkIII and Gewehr 98 LOD0 weapon meshes, part pivots and sockets
-  (game/assets/ww1/weapons, project-authored CC0-1.0).
+  (game/assets/eras/ww1/weapons, project-authored CC0-1.0).
 - Lower-body base motion for rifle_aim_walk, rifle_aim_jog and rifle_death_fall
-  is derived from CC0-1.0 clips in game/assets/ww1/animations/
+  is derived from CC0-1.0 clips in game/assets/eras/ww1/animations/
   ww1_animation_library.res (Quaternius UAL1/UAL2 Standard, see LICENSE.txt).
 
 No paid, cloud, account-gated, CC-BY, BBC RemArc, Sonniss or AI-generated
@@ -170,10 +170,10 @@ Full CC0 1.0 Universal text: https://creativecommons.org/publicdomain/zero/1.0/l
         "",
         "| Input | License | Role |",
         "|---|---|---|",
-        "| `game/assets/ww1/characters/{british,german}/*_rifleman_lod0.glb` | CC0-1.0 | 53-bone MPFB2 `game_engine` rest rig (British rig for SMLE clips, German rig for G98 clips); not modified |",
-        "| `game/assets/ww1/characters/grip_poses.json` v3 | CC0-1.0 | per-weapon `weapon_fit` wrist transforms/hand rotations + finger grip poses; arms/fingers are solved from these each sampled frame |",
-        "| `game/assets/ww1/weapons/{smle_no1_mk3,gewehr_98}/*_lod0.glb` | CC0-1.0 | weapon sockets (`bolt_handle`, `magazine_well`, `muzzle`, `ejection`, sight sockets) and moving-part pivots (`Bolt`, `Trigger`, `Magazine`); not modified |",
-        "| `game/assets/ww1/animations/ww1_animation_library.res` | CC0-1.0 | lower-body base motion for `rifle_aim_walk` (`walk_fwd`), `rifle_aim_jog` (`jog_fwd`) and `rifle_death_fall` (`death_front`) |",
+        "| `game/assets/eras/ww1/characters/{british,german}/*_rifleman_lod0.glb` | CC0-1.0 | 53-bone MPFB2 `game_engine` rest rig (British rig for SMLE clips, German rig for G98 clips); not modified |",
+        "| `game/assets/eras/ww1/characters/grip_poses.json` v3 | CC0-1.0 | per-weapon `weapon_fit` wrist transforms/hand rotations + finger grip poses; arms/fingers are solved from these each sampled frame |",
+        "| `game/assets/eras/ww1/weapons/{smle_no1_mk3,gewehr_98}/*_lod0.glb` | CC0-1.0 | weapon sockets (`bolt_handle`, `magazine_well`, `muzzle`, `ejection`, sight sockets) and moving-part pivots (`Bolt`, `Trigger`, `Magazine`); not modified |",
+        "| `game/assets/eras/ww1/animations/ww1_animation_library.res` | CC0-1.0 | lower-body base motion for `rifle_aim_walk` (`walk_fwd`), `rifle_aim_jog` (`jog_fwd`) and `rifle_death_fall` (`death_front`) |",
         "| `game/src/rules/ww1_action_timeline.gd` | Project code | authoritative bolt/reload/fire/bayonet phase timing and event schedule; part tracks and events are sampled from its snapshots |",
         "| Godot 4.8 (authoring/validation tool) | MIT | headless pose solve/bake and Forward+ lab renders; not a new runtime dependency |",
         "",

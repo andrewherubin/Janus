@@ -5,7 +5,7 @@ extends "res://tests/framework/test_case.gd"
 ## expanded hold/objective zones, exposed-target return fire and ambient
 ## battle data/standards/script contracts.
 
-const SECTOR_PATH := "res://game/data/ww1/sector_ancre_juniper.json"
+const SECTOR_PATH := "res://game/data/eras/ww1/sector_ancre_juniper.json"
 const STANDARDS_PATH := "res://docs/design/ww1_standards.json"
 const AMBIENT_SCRIPT := "res://game/src/ui/ambient_battle.gd"
 const PLAYER_SCRIPT := "res://game/src/ui/trench_player.gd"

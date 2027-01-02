@@ -232,7 +232,7 @@ func _build_jobs(shots_dir: String, out_dir: String, res: String, diag_dir: Stri
 			"cells": diag_cells,
 			"footer_y": 1330,
 			"footer": [
-				"Weapon-fit wrist transforms and orientations come from game/assets/ww1/characters/grip_poses.json; see docs/lookdev/INTEGRATED_BAY.md for contact offsets, reach diagnostics and known gaps.",
+				"Weapon-fit wrist transforms and orientations come from game/assets/eras/ww1/characters/grip_poses.json; see docs/lookdev/INTEGRATED_BAY.md for contact offsets, reach diagnostics and known gaps.",
 			],
 		})
 

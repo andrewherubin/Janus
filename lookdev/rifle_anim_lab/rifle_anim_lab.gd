@@ -8,9 +8,9 @@ extends Node3D
 ## render mode captures Forward+ 1920x1080 and 1600x900 stills outside the repo.
 
 const ActorScript = preload("res://lookdev/rifle_anim_lab/rifle_anim_actor.gd")
-const LIB_PATH := "res://game/assets/ww1/animations/ww1_rifle_combat_library.res"
-const MANIFEST_PATH := "res://game/assets/ww1/animations/rifle_combat_manifest.json"
-const KIT_DIR := "res://game/assets/ww1/trench_kit/"
+const LIB_PATH := "res://game/assets/eras/ww1/animations/ww1_rifle_combat_library.res"
+const MANIFEST_PATH := "res://game/assets/eras/ww1/animations/rifle_combat_manifest.json"
+const KIT_DIR := "res://game/assets/eras/ww1/trench_kit/"
 
 const PAIRS := [
 	["british", "smle_no1_mk3"],
@@ -214,7 +214,7 @@ func _build_world() -> void:
 	var env: Environment = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	var sky: Sky = Sky.new()
-	var hdr: Texture2D = load("res://game/assets/ww1/terrain/sky_overcast_soil_2k.hdr") as Texture2D
+	var hdr: Texture2D = load("res://game/assets/eras/ww1/terrain/sky_overcast_soil_2k.hdr") as Texture2D
 	if hdr != null:
 		var pano: PanoramaSkyMaterial = PanoramaSkyMaterial.new()
 		pano.panorama = hdr

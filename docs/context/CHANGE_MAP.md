@@ -1,9 +1,36 @@
 # Change Map - Implemented Coverage
 
-**Last updated:** 2026-12-30
+**Last updated:** 2026-12-31
 
 Use this map to find where a feature lives and which tests must be updated when
 changing it. Status must match `docs/context/CURRENT_STATE.md`.
+
+## Phase 5 Cleanup - Stream D Era-Pack Move & Legacy Prep (2026-12-31, In Progress)
+
+| Feature | Source | Primary tests |
+|---------|--------|---------------|
+| Flat WW1 data migration: `game/data/ww1/` → `game/data/eras/ww1/` (sector, missions, roles, kit, identity) | Moved files, `game/src/content/ww1_validation.py`, `game/data/era_profiles.json` preload | `python tools/dev.py verify`, WW1 content validation |
+| Flat WW1 assets migration: `game/assets/ww1/` → `game/assets/eras/ww1/` (pocket, terrain, trench_kit, characters, weapons, animations, audio) | Moved files, validator paths updated | WW1 performance budgets, `test_impact.py` path guards |
+| Validator/loader path updates: Python validators (`ww1_validation.py`, `validate_standards.py`, `validate_perf_budgets.py`), GDScript loaders (`trench_mission.gd`, `ww1_pocket_world.gd`, `ww1_character_library.gd`, `boot.gd`, `recruitment_rules.gd`, `ww1_audio_rules.gd`) | All path constants updated to `eras/ww1/` | `python tools/dev.py verify` PASS, content/standards/perf validation PASS |
+| Multi-era documentation: migration mapping, legacy cleanup checklist, stream coordination | `docs/design/STREAM_D_ERA_PACK_MIGRATION.md`, `docs/design/LEGACY_CLEANUP_CHECKLIST.md`, `docs/design/MULTI_ERA_MIGRATION.md` | Documentation review, merge coordination |
+| Legacy content audit (pending deletion): `legacy_ww2_*` files, `mission.tscn/gd` identified for Phase 4 deletion | `docs/design/LEGACY_CLEANUP_CHECKLIST.md` | Phase 4 smokes blocker |
+| Era-path mapping for parallel work: documented reconciliation strategy for 6ae9a590 content edits to new paths | `docs/design/STREAM_D_ERA_PACK_MIGRATION.md` | Merge testing |
+| Pending: multi-era UI tokenization, static guard, test path updates, legacy deletion (Phase 4), docs updates | Stream D TODO | Phase 5 completion |
+
+## Phase 4 - ENet Co-op Protocol v4 (2026-12-31, In Progress)
+
+| Feature | Source | Primary tests |
+|---------|--------|---------------|
+| Protocol v3→v4 bump, backward-compat notes, handshake with version | `game/src/net/transport.py` (PROTOCOL_VERSION=4), `game/src/net/session_net.gd` (PROTOCOL_VERSION="4") | Unit tests for handshake rejection (protocol_mismatch), net-smoke lobby/mission modes |
+| Lobby/start payload (contract, era, mission, side, player_count, scaling bracket) | `game/src/net/transport.py` (start_mission params), `game/src/net/session_net.gd` (_broadcast_lobby state) | Net-smoke mission mode with 1/2/4/7 players, WW1 trench mission |
+| Per-peer mercenary snapshot (recipe/traits/mods/wounded/look/origin) | `game/src/net/transport.py` (Player dataclass, register_mercenary), `game/src/net/session_net.gd` (_hello RPC, _register_mercenary_for_peer) | Spoof/unknown/cross-era/wrong-side/tier/over-cap rejection tests |
+| Section Work state in snapshots (player_count/bracket, phase/clock, crew-task, lanes/breach, field-store, call-fire, downed/bleed/revive, relief/abandon, credits) | `game/src/net/transport.py` (section_state, update_section_state), `game/src/net/session_net.gd` (section_state, _apply_lobby_state) | Snapshot round-trip tests, Section Coverage board in lobby_panel |
+| Reliable host events (work_completed, wire_gap, dugout, report, call_fire, lane_breach, wave_summary, downed, revive, died, left_behind, ping, focus, field_store, relief, withdraw, credit_feed) | `game/src/net/session_net.gd` (_host_event_* RPCs) | Event replay tests, mission smoke probes |
+| Client request RPCs (revive, crew_task, field_store_use, relief, ping, focus) with validation | `game/src/net/session_net.gd` (_request_* RPCs) | Range/phase/alive/capability/cooldown validation tests |
+| Per-peer outcomes & settlement (deeds, credits, citations, relief status, idempotent result) | `game/src/net/transport.py` (peer_outcomes, set_peer_outcome), `game/src/net/session_net.gd` (settle_peer_outcomes, get_reconnect_snapshot) | Settlement idempotency tests, reconnect/mid-work cancel tests |
+| HUD/UI co-op (teammate glyph/soft-role rows, downed/bleed/revive prompt, relief/abandon prompt, ping wheel/context task slot, host focus marker, Section Coverage board, co-op debrief cards) | `game/src/ui/lobby_panel.gd` (_add_teammate_role_glyphs, _refresh_section_coverage), `game/src/ui/trench_mission.gd` (host hooks) | Text-density/accessibility tests, UI probe assertions |
+| Net-smoke driver extended for protocol v4 WW1 trench mission | `game/src/app/net_smoke_driver.gd` | Headless ENet lobby + mission smokes at 1/2/4/7 players (both missions/sides) |
+| Evidence recording | `lookdev/net_smoke/phase4/`, `docs/design/NET_SMOKE.md` | Smoke outputs under lookdev/net_smoke/phase4/, NET_SMOKE.md updated |
 
 ## Overhaul Pass (2026-12-30)
 

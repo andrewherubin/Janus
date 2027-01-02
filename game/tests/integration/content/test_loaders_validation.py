@@ -354,7 +354,7 @@ class TestRealContentMapBindings:
             "german_empire",
         }
         assert len(content["weapons"]) == 10
-        assert len(content["enemies"]) == 8
+        assert len(content["enemies"]) == 12
 
     def test_get_weapon_by_class_maps_classes_and_defaults(self):
         support = get_weapon_by_class("support")

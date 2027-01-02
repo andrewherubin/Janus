@@ -148,7 +148,7 @@ def test_data_asset_and_godot_test_changes_select_expected_scopes():
     assert "game/tests/integration/content/test_maps_missions_validation.py" in data_plan.python_paths
     assert "tests/unit/content_service_test.gd" in data_plan.godot_files
 
-    asset_plan = impact.plan_impact(["game/assets/ww1/pocket/pocket.meta.json"], REPO_ROOT)
+    asset_plan = impact.plan_impact(["game/assets/eras/ww1/pocket/pocket.meta.json"], REPO_ROOT)
     assert asset_plan.python_paths == ("game/tests/unit/tools/test_ww1_pocket.py",)
     assert asset_plan.godot_files == ("tests/unit/ww1_terrain_field_test.gd",)
 

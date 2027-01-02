@@ -7,9 +7,9 @@ extends Node3D
 ## and applies the manifest part/event schedules to Bolt/Trigger/Magazine/Clip.
 ## No per-frame IK or pose copying: animation playback and blending are C++.
 
-const CHAR_DIR := "res://game/assets/ww1/characters/"
-const WEAPON_DIR := "res://game/assets/ww1/weapons/"
-const GRIP_PATH := "res://game/assets/ww1/characters/grip_poses.json"
+const CHAR_DIR := "res://game/assets/eras/ww1/characters/"
+const WEAPON_DIR := "res://game/assets/eras/ww1/weapons/"
+const GRIP_PATH := "res://game/assets/eras/ww1/characters/grip_poses.json"
 
 const ACTION_GROUPS: Array[String] = [
 	"rifle_fire_recoil", "rifle_bolt_cycle", "rifle_reload",

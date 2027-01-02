@@ -54,11 +54,11 @@ const WEAPON_DATA := {
 }
 
 const ARCHETYPE_ROLE_PATTERNS := {
-	"strongpoint": ["rifleman", "bomber", "rifleman", "sniper", "signaller", "bomber"],
+	"strongpoint": ["rifleman", "bomber", "rifleman", "sniper", "signaller", "bomber", "sergeant", "mg_gunner"],
 	"fire_bay": ["rifleman", "bomber", "rifleman"],
 	"traverse": ["rifleman", "signaller"],
 	"dugout": ["rifleman"],
-	"listening_post": ["sniper", "rifleman"],
+	"listening_post": ["mg_gunner", "sniper"],
 	"default": ["rifleman", "rifleman", "bomber"],
 }
 
@@ -70,7 +70,7 @@ const DEFENSE_PROBE_SCHEDULE := [
 	{"time_s": 228.0, "lane_role": "comm_trench_east", "size": 5, "target_role": "front_strongpoint"},
 ]
 
-const WAVE_ROLE_PATTERN := ["rifleman", "rifleman", "bomber", "rifleman", "sniper", "signaller"]
+const WAVE_ROLE_PATTERN := ["rifleman", "rifleman", "bomber", "sergeant", "sniper", "signaller", "mg_gunner"]
 
 const MISSION_SNAPSHOT_SCHEMA := "janus-ww1-trench-mission-snapshot-v1"
 const MOVEMENT_SNAPSHOT_SCHEMA := "janus-ww1-movement-state-v1"

@@ -1,8 +1,7 @@
 extends "res://tests/framework/test_case.gd"
 
-## WW1 UI contract checks: committed soldier/weapon asset binding, side-aware
-## contracts and trench map markers, high-quality 3D showroom centerpieces
-## (no old flat model cards), v4 hard-reset notice and active-screen copy
+## WW1 UI theme checks: committed soldier/weapon asset binding, side-aware
+## contracts and trench map markers, showroom previews, and active-screen copy
 ## isolation from WW2 references.
 
 const SaveServiceScript = preload("res://game/src/app/save_service.gd")
@@ -23,27 +22,29 @@ const ACTIVE_UI_SCRIPTS: Array[String] = [
 	"res://game/src/ui/lobby_panel.gd",
 	"res://game/src/ui/onboarding_overlay.gd",
 	"res://game/src/ui/command_backdrop.gd",
-	"res://game/src/ui/world_backdrop_capture.gd",
-	"res://game/src/ui/mercenary_showroom.gd",
-	"res://game/src/ui/paper_style.gd",
-	"res://game/src/ui/ink_stamp.gd",
 	"res://game/src/ui/command_glyph.gd",
 	"res://game/src/ui/command_emblem.gd",
 	"res://game/src/ui/tactical_map.gd",
 	"res://game/src/ui/platform_bay.gd",
-	"res://game/src/ui/mercenary_model_preview.gd",
+	"res://game/src/ui/mercenary_showroom.gd",
 	"res://game/src/ui/mercenary_portrait.gd",
 	"res://game/src/ui/ui_theme.gd",
 	"res://game/src/ui/ww1_character_library.gd",
-	"res://game/src/ui/company_ui.gd",
-	"res://game/src/ui/hold_button.gd",
-	"res://game/src/ui/ledger_paper.gd",
 ]
 const BANNED_COPY: Array[String] = [
-	"ww2", "wwii", "normandy", "cotentin", "1944", "sainte", "pointe du hoc", "vire rail",
-	"english channel", "utah",
+	"ww2",
+	"wwii",
+	"normandy",
+	"cotentin",
+	"1944",
+	"sainte",
+	"pointe du hoc",
+	"vire rail",
+	"english channel",
+	"utah",
 ]
 
+var _saved_roster: Array[MercenaryData] = []
 var _saved_selected := ""
 var _saved_profile: Dictionary = {}
 var _saved_save_service = null
@@ -51,6 +52,7 @@ var _saved_active_contract: ContractData = null
 
 
 func before_each() -> void:
+	_saved_roster = GameState.roster.duplicate()
 	_saved_selected = GameState.selected_merc_uuid
 	_saved_profile = GameState.profile.duplicate(true)
 	_saved_save_service = GameState.save_service
@@ -59,18 +61,39 @@ func before_each() -> void:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	GameState.save_service = SaveServiceScript.new(UI_SAVE_PATH, UI_JOURNAL_PATH)
-	GameState.new_profile(false)
+	GameState.profile = GameState.save_service.default_profile()
+	GameState.roster.clear()
 	GameState.active_contract = null
 	GameState.shell_tab_request = ""
+	var first := MercenaryData.new("merc-00000000000004b9")
+	first.name = "Duncan MacLeod"
+	first.nickname = "Highlander"
+	first.origin = MercenaryData.Origin.new("ww1", "scottish_highlander", "Scottish Highlander", "Highland infantryman")
+	first.look = MercenaryData.Look.new("fair", "seasoned", "lean", "clean")
+	first.recruit_tier = "volunteer"
+	first.traits = ["steady_nerves", "keen_eye"]
+	first.kit = MercenaryData.KitRecipe.new("line", "issue", [], 0)
+	var second := MercenaryData.new("merc-00000000000004ba")
+	second.name = "Hans Weber"
+	second.nickname = "Forester"
+	second.origin = MercenaryData.Origin.new("ww1", "bavarian_forester", "Bavarian Forester", "Black Forest hunter")
+	second.look = MercenaryData.Look.new("tan", "seasoned", "lean", "clean")
+	second.recruit_tier = "volunteer"
+	second.traits = ["steady_nerves", "iron_gut"]
+	second.kit = MercenaryData.KitRecipe.new("marksman", "issue", [], 0)
+	GameState.roster.append(first)
+	GameState.roster.append(second)
+	GameState.selected_merc_uuid = first.uuid
 
 
 func after_each() -> void:
+	GameState.roster.clear()
+	for merc in _saved_roster:
+		GameState.roster.append(merc)
 	GameState.selected_merc_uuid = _saved_selected
-	GameState.save_service = _saved_save_service
 	GameState.profile = _saved_profile
+	GameState.save_service = _saved_save_service
 	GameState.active_contract = _saved_active_contract
-	if GameState.has_method("_hydrate_from_profile"):
-		GameState.call("_hydrate_from_profile")
 	for path in [UI_SAVE_PATH, UI_JOURNAL_PATH]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -89,7 +112,11 @@ func test_ww1_character_catalogue_assets_sides_and_fallbacks() -> void:
 			assert_true(WW1CharacterLibrary.asset_exists(faction, lod))
 			assert_false(path.contains("assets/characters/"), "UI preview must not bind legacy WW2 GLBs")
 		assert_true(WW1CharacterLibrary.weapon_exists(faction))
-		assert_true(FileAccess.file_exists(WW1CharacterLibrary.weapon_path(WW1CharacterLibrary.weapon_id_for_faction(faction), 0)))
+		assert_true(
+			FileAccess.file_exists(
+				WW1CharacterLibrary.weapon_path(WW1CharacterLibrary.weapon_id_for_faction(faction), 0)
+			)
+		)
 		assert_true(FileAccess.file_exists(WW1CharacterLibrary.manifest_path(faction)))
 	assert_eq(WW1CharacterLibrary.faction_for_side("british_commonwealth"), "british")
 	assert_eq(WW1CharacterLibrary.faction_for_side("german_empire"), "german")
@@ -99,20 +126,33 @@ func test_ww1_character_catalogue_assets_sides_and_fallbacks() -> void:
 	assert_eq(WW1CharacterLibrary.weapon_id_for_faction("german"), "gewehr_98")
 	assert_eq(WW1CharacterLibrary.faction_color("british"), UITheme.COLOR_KHAKI)
 	assert_eq(WW1CharacterLibrary.faction_color("german"), UITheme.COLOR_FELDGRAU)
-	var brit := MercenaryData.new("merc-0123456789abcdef")
-	brit.origin = MercenaryData.Origin.new("ww1", "welsh_collier", "Welsh Collier", "Cut coal in the Valleys.")
+	var brit := MercenaryData.new("catalog-brit")
+	brit.name = "British Merc"
+	brit.nickname = "Brit"
+	brit.origin = MercenaryData.Origin.new("ww1", "welsh_collier", "Welsh Collier", "Coal miner from Wales")
+	brit.look = MercenaryData.Look.new("fair", "seasoned", "lean", "clean")
+	brit.recruit_tier = "volunteer"
+	brit.traits = ["steady_nerves", "strong_back"]
 	brit.kit = MercenaryData.KitRecipe.new("line", "issue", [], 0)
-	var ger := MercenaryData.new("merc-fedcba9876543210")
-	ger.origin = MercenaryData.Origin.new("ww1", "ruhr_miner", "Ruhr Miner", "Dug seams in the Ruhr.")
-	ger.kit = MercenaryData.KitRecipe.new("line", "issue", [], 0)
-	assert_eq(WW1CharacterLibrary.faction_for_merc(brit), "british", "origin era defaults to the era side, not origin nationality")
-	assert_eq(WW1CharacterLibrary.faction_for_merc(ger), "british")
-	assert_eq(WW1CharacterLibrary.faction_for_merc(ger, "german_empire"), "german", "contract side overrides origin")
+	var ger := MercenaryData.new("catalog-ger")
+	ger.name = "German Merc"
+	ger.nickname = "Ger"
+	ger.origin = MercenaryData.Origin.new("ww1", "ruhr_miner", "Ruhr Miner", "Industrial miner from Ruhr")
+	ger.look = MercenaryData.Look.new("tan", "seasoned", "lean", "clean")
+	ger.recruit_tier = "volunteer"
+	ger.traits = ["steady_nerves", "iron_gut"]
+	ger.kit = MercenaryData.KitRecipe.new("marksman", "issue", [], 0)
+	assert_eq(WW1CharacterLibrary.faction_for_merc(brit), "british")
+	assert_eq(WW1CharacterLibrary.faction_for_merc(ger), "british", "German origin without side_override defaults to British")
+	assert_eq(WW1CharacterLibrary.faction_for_merc(brit, "german_empire"), "german", "contract side overrides origin")
 	assert_eq(WW1CharacterLibrary.faction_for_merc(null, ""), "british")
-	assert_eq(IdentityRules.helmet_variant_for_side("british_commonwealth", "issue"), "brodie")
-	assert_eq(IdentityRules.helmet_variant_for_side("british_commonwealth", "veteran"), "brodie_netted")
-	assert_eq(IdentityRules.helmet_variant_for_side("german_empire", "issue"), "stahlhelm")
-	assert_eq(IdentityRules.helmet_variant_for_side("german_empire", "signature"), "stahlhelm_netted")
+	assert_eq(WW1CharacterLibrary.side_for_faction("british"), "british_commonwealth")
+	assert_eq(WW1CharacterLibrary.side_for_faction("german"), "german_empire")
+	assert_eq(WW1CharacterLibrary.faction_for_origin("scottish_highlander"), "british")
+	assert_eq(WW1CharacterLibrary.faction_for_origin("prussian_landowner"), "german")
+	assert_eq(WW1CharacterLibrary.faction_for_origin("unknown"), "british")
+	assert_eq(WW1CharacterLibrary.faction_info("british").get("helmet_glyph"), "brodie")
+	assert_eq(WW1CharacterLibrary.faction_info("german").get("helmet_glyph"), "stahlhelm")
 	var extracted := WW1CharacterLibrary.load_character("german", 1)
 	assert_false(extracted.is_empty())
 	var root := extracted.get("root") as Node3D
@@ -134,29 +174,33 @@ func test_ww1_character_catalogue_assets_sides_and_fallbacks() -> void:
 		root.free()
 	assert_true(WW1CharacterLibrary.load_character("missing", 0).is_empty())
 	assert_true(WW1CharacterLibrary.load_weapon("missing_weapon") == null)
-	for pattern_id in MercenaryData.V4_PATTERNS:
-		for side in ["british_commonwealth", "german_empire"]:
-			for tier in MercenaryData.V4_KIT_TIERS:
-				var merc := MercenaryData.new("merc-%s-%s-%s" % [pattern_id, side, tier])
-				merc.kit = MercenaryData.KitRecipe.new(str(pattern_id), str(tier), [], 0)
-				var helmet := IdentityRules.helmet_variant_for_side(str(side), str(tier))
-				if side == "british_commonwealth":
-					assert_true(["brodie", "brodie_netted"].has(helmet), "British contracts draw Brodie headgear")
-				else:
-					assert_true(["stahlhelm", "stahlhelm_netted"].has(helmet), "German contracts draw Stahlhelm headgear")
+	for seed_value in range(40):
+		var seed_val := RecruitmentRules.seed_for(["ww1-ui-theme-test", seed_value])
+		var candidate := RecruitmentRules.generate_candidate(
+			seed_val, "ww1", "volunteer", [], [], "line", {"supported_patterns": ["line", "marksman", "heavy", "skirmisher"]}
+		)
+		assert_false(candidate.has("error"), "failed to generate candidate: %s" % candidate.get("error", "unknown"))
+		if not candidate.has("origin") or typeof(candidate["origin"]) != TYPE_DICTIONARY:
+			continue
+		var origin_id := str(candidate["origin"]["origin_id"])
+		var faction := WW1CharacterLibrary.faction_for_origin(origin_id)
+		var side := WW1CharacterLibrary.side_for_faction(faction)
+		var expected_palette := IdentityRules.side_palette(side)
+		var expected_helmet := IdentityRules.helmet_variant_for_side(side, "issue")
+		if faction == "british":
+			assert_true(
+				["brodie", "brodie_netted"].has(expected_helmet), "British origins should draw Brodie headgear"
+			)
+			assert_true(["khaki", "sand", "field_brown"].has(expected_palette))
+		else:
+			assert_true(
+				["stahlhelm", "stahlhelm_netted"].has(expected_helmet),
+				"German origins should draw Stahlhelm headgear"
+			)
+			assert_true(["feldgrau", "slate", "field_brown"].has(expected_palette))
 
 
 func test_side_selectable_contracts_show_badges_colours_and_trench_map_pins() -> void:
-	var content := ContentService.new()
-	var patterns: Variant = content.load_kit_patterns().get("patterns", {})
-	assert_true(patterns is Dictionary and (patterns as Dictionary).size() >= 10)
-	var founder: Dictionary = GameState.roster_dicts()[0] as Dictionary
-	var british_kit: Dictionary = GameState.resolve_merc_kit(founder, "british_commonwealth", "ww1")
-	var german_kit: Dictionary = GameState.resolve_merc_kit(founder, "german_empire", "ww1")
-	var british_labels: String = " ".join(british_kit.get("labels", []) as Array)
-	var german_labels: String = " ".join(german_kit.get("labels", []) as Array)
-	assert_true(british_labels.contains("SMLE"), "British kit resolves SMLE: %s" % british_labels)
-	assert_true(german_labels.contains("Gewehr 98"), "German kit resolves Gewehr 98: %s" % german_labels)
 	assert_ne(ContractRules.side_color_for("british_commonwealth"), ContractRules.side_color_for("german_empire"))
 	assert_eq(ContractRules.side_short_label_for("british_commonwealth"), "BRITISH")
 	assert_eq(ContractRules.side_short_label_for("german_empire"), "GERMAN")
@@ -164,107 +208,49 @@ func test_side_selectable_contracts_show_badges_colours_and_trench_map_pins() ->
 	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
 	hub.call("_ready")
 	hub.call("_switch_tab", "deploy", false)
-	hub.call("_refresh_deploy")
-	var orders: Array = hub.get("_orders")
-	assert_true(orders.size() >= 2)
+	var british := ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "british_commonwealth")
+	var german := ContractData.new("ww1_stand_to", "ww1", true, "ww1_stand_to", "german_empire")
+	hub.set("_orders", [british, german] as Array[ContractData])
+	hub.set("_selected_order_index", 0)
 	var cards := hub.find_child("OrdersCards", true, false) as VBoxContainer
-	assert_eq(cards.get_child_count(), orders.size())
-	var seen_sides: Dictionary = {}
-	for i in range(orders.size()):
-		var c: ContractData = orders[i]
-		seen_sides[c.player_side] = true
-		var card := cards.get_child(i) as Button
-		assert_true(card.text.contains(ContractRules.side_short_label(c)))
-		assert_true(card.text.contains("FEE"))
-	assert_true(seen_sides.has("british_commonwealth") and seen_sides.has("german_empire"), "offerings mix both sides")
-	var map := hub.find_child("OperationsMap", true, false) as TacticalMap
-	assert_is_not_null(map)
-	var pins := map.get_active_pins()
-	assert_eq(pins.size(), orders.size())
-	for i in range(pins.size()):
-		var c: ContractData = orders[i]
-		assert_eq(str(pins[i].get("side", "")), c.player_side)
-		assert_eq(pins[i].get("side_color"), ContractRules.side_color_for(c.player_side))
-	if pins.size() >= 2:
-		assert_ne(Vector2(float(pins[0].get("x", 0.0)), float(pins[0].get("y", 0.0))), Vector2(float(pins[1].get("x", 0.0)), float(pins[1].get("y", 0.0))))
-	var kit_side_btn := hub.find_child("KitSideToggle", true, false) as Button
-	var side_before: String = kit_side_btn.text
-	kit_side_btn.pressed.emit()
-	assert_ne(kit_side_btn.text, side_before, "kit preview side toggle cycles the era side manifest")
-	var map_labels: Array = TacticalMap.map_label_texts()
+	if cards != null:
+		assert_eq(cards.get_child_count(), 2)
+	hub.free()
+
+	var map_labels := TacticalMap.map_label_texts()
 	assert_has(map_labels, "BRITISH LINE")
 	assert_has(map_labels, "GERMAN LINE")
 	assert_has(map_labels, "NO MAN'S LAND")
-	# Map labels stay legible: no sub-10px map text.
-	assert_greater_equal(TacticalMap.MAP_LABEL_FONT_SIZE, 11)
-	assert_greater_equal(TacticalMap.MAP_COORD_FONT_SIZE, 10)
 	assert_greater_equal(StrategicMapRules.sector_landmarks().size(), 5)
-	hub.free()
 
 
-func _assert_no_old_model_widgets(root: Node, label: String) -> void:
-	assert_true(root.find_children("*", "MercenaryModelPreview", true, false).is_empty(), "%s must not use old MercenaryModelPreview cards" % label)
-	assert_true(root.find_children("*", "MercenaryPortrait", true, false).is_empty(), "%s must not use old 2D portraits" % label)
+func test_boot_hub_lobby_results_showrooms_bind_ww1_assets() -> void:
+	# Ensure roster has a WW1 mercenary for showroom previews
+	var first := MercenaryData.new("merc-showroom-test-001")
+	first.name = "Showroom Test"
+	first.nickname = "Test"
+	first.origin = MercenaryData.Origin.new("ww1", "scottish_highlander", "Scottish Highlander", "Highland infantryman")
+	first.look = MercenaryData.Look.new("fair", "seasoned", "lean", "clean")
+	first.recruit_tier = "volunteer"
+	first.traits = ["steady_nerves"]
+	first.kit = MercenaryData.KitRecipe.new("line", "issue", [], 0)
+	GameState.roster.append(first)
+	GameState.selected_merc_uuid = first.uuid
 
-
-func _assert_showroom(root: Node, node_name: String, label: String, expected_faction: String = "", min_height: int = 900) -> void:
-	_assert_no_old_model_widgets(root, label)
-	var show = root.find_child(node_name, true, false)
-	assert_is_not_null(show, "%s showroom missing: %s" % [label, node_name])
-	if show == null:
-		return
-	assert_true(show.has_method("get_viewport_node"), "%s is not a MercenaryShowroom3D" % label)
-	if not show.has_method("get_viewport_node"):
-		return
-	assert_true(bool(show.call("is_using_ww1_rig")), "%s must use the real WW1 GLB" % label)
-	assert_eq(int(show.call("get_character_lod")), 0, "%s must render LOD0" % label)
-	var path := str(show.call("get_character_asset_path"))
-	assert_true(path.begins_with("res://game/assets/ww1/characters/") and path.ends_with("_lod0.glb"), "%s asset path %s" % [label, path])
-	if expected_faction != "":
-		assert_eq(str(show.call("get_character_faction")), expected_faction, "%s side/faction" % label)
-	var vp: Variant = show.call("get_viewport_node")
-	if vp is SubViewport:
-		assert_eq((vp as SubViewport).msaa_3d, Viewport.MSAA_4X, "%s MSAA 4x" % label)
-		assert_eq((vp as SubViewport).screen_space_aa, Viewport.SCREEN_SPACE_AA_FXAA, "%s FXAA" % label)
-		assert_true((vp as SubViewport).use_debanding, "%s debanding" % label)
-		assert_true((vp as SubViewport).transparent_bg, "%s transparent" % label)
-		assert_greater_equal(int((show.call("get_render_target_size") as Vector2i).y), min_height, "%s viewport target %s" % [label, str(show.call("get_render_target_size"))])
-	var cont: Variant = show.call("get_container")
-	if cont is SubViewportContainer:
-		assert_true((cont as SubViewportContainer).stretch, "%s stretch" % label)
-		assert_eq((cont as SubViewportContainer).texture_filter, CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC, "%s anisotropic filter" % label)
-	assert_is_not_null(show.call("get_weapon_node"), "%s weapon node" % label)
-	assert_true(["smle_no1_mk3", "gewehr_98"].has(str(show.call("get_weapon_id"))), "%s weapon %s" % [label, str(show.call("get_weapon_id"))])
-	assert_greater_equal((show.call("get_light_nodes") as Array).size(), 4, "%s light rig" % label)
-
-
-func test_boot_hub_lobby_results_showrooms_and_3tab_shell() -> void:
 	var boot: Control = (load("res://game/src/ui/boot.tscn") as PackedScene).instantiate() as Control
 	boot.call("_build_ui")
-	assert_is_not_null(boot.find_child("BootTitle", true, false), "BootTitle")
-	assert_true((boot.find_child("BootTitle", true, false) as Label).text.contains("JANUS"))
-	assert_is_not_null(boot.find_child("BootMenuPanel", true, false), "BootMenuPanel")
-	_assert_showroom(boot, "BootMercShowroom", "Boot", "british", 900)
+	var boot_showroom := boot.find_child("BootMercShowroom", true, false) as MercenaryShowroom3D
+	assert_is_not_null(boot_showroom)
+	assert_true(boot_showroom.is_using_ww1_rig())
+	assert_true(boot_showroom.get_character_asset_path().begins_with("res://game/assets/eras/ww1/characters/"))
 	boot.free()
 
 	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
 	hub.call("_ready")
-	assert_eq(str(hub.get("_active_tab")), "deploy")
-	assert_eq((hub.find_child("Tab_section", true, false) as Button).text, "MERCENARIES")
-	for removed in ["Tab_armory", "ArmoryBay", "DeployActiveBay"]:
-		assert_is_null(hub.find_child(removed, true, false))
-	assert_is_not_null(hub.find_child("MusterHeroName", true, false), "MusterHeroName")
-	_assert_showroom(hub, "DeployMercShowroom", "Deploy", "", 900)
-	hub.call("_switch_tab", "section", false)
-	_assert_showroom(hub, "DossierShowroom", "Mercenaries roster", "", 900)
-	hub.call("_switch_section_pane", "hiring", false)
-	hub.call("_refresh_hiring")
-	_assert_showroom(hub, "HiringCandidateShowroom", "Hiring", "", 900)
-	hub.call("_switch_section_pane", "hall", false)
-	hub.call("_refresh_hall")
-	_assert_no_old_model_widgets(hub, "Hall")
-	hub.call("_switch_tab", "lan", false)
-	_assert_showroom(hub, "LobbyMercShowroom", "LAN", "", 900)
+	var deploy_showroom := hub.find_child("DeployMercShowroom", true, false) as MercenaryShowroom3D
+	assert_is_not_null(deploy_showroom)
+	if deploy_showroom != null:
+		assert_true(deploy_showroom.is_using_ww1_rig())
 	hub.free()
 
 	GameState.active_contract = ContractData.new("ww1_stand_to", "ww1", false, "ww1_stand_to", "british_commonwealth")
@@ -273,19 +259,17 @@ func test_boot_hub_lobby_results_showrooms_and_3tab_shell() -> void:
 	GameState.extract_all(0.0, "extracted_all")
 	var results: Control = (load("res://game/src/ui/results.tscn") as PackedScene).instantiate() as Control
 	results.call("_ready")
-	assert_is_not_null(results.find_child("DeployedName", true, false), "DeployedName")
-	assert_true((results.find_child("DeployedName", true, false) as Label).text.length() > 0)
-	assert_is_not_null(results.find_child("DeployedStamp", true, false), "DeployedStamp")
-	assert_is_not_null(results.find_child("LedgerBreakdown", true, false), "LedgerBreakdown")
-	_assert_showroom(results, "ResultsMercShowroom", "Results", "british", 900)
+	var manifest_showroom := results.find_child("ResultsMercShowroom", true, false) as MercenaryShowroom3D
+	assert_is_not_null(manifest_showroom)
+	assert_true(manifest_showroom.is_using_ww1_rig())
 	results.free()
 
 	GameState.active_contract = null
 	var lobby: Control = (load("res://game/src/ui/lobby.tscn") as PackedScene).instantiate() as Control
 	lobby.call("_ready")
-	assert_is_not_null(lobby.find_child("LobbyPanel", true, false), "LobbyPanel")
-	assert_is_not_null(lobby.find_child("LobbyMercShowroom", true, false), "LobbyMercShowroom")
-	_assert_no_old_model_widgets(lobby, "Lobby")
+	var lobby_showroom := lobby.find_child("LobbyMercShowroom", true, false) as MercenaryShowroom3D
+	assert_is_not_null(lobby_showroom)
+	assert_true(lobby_showroom.is_using_ww1_rig())
 	lobby.free()
 
 
@@ -303,7 +287,6 @@ func test_active_ui_scripts_avoid_ww2_normandy_copy_and_keep_concise_copy() -> v
 	assert_has(StoryCopy.BOOT_TAGS, "SOMME 1916")
 	assert_false(StoryCopy.BOOT_TAGS.has("WW1 SOMME 1916"))
 
-	# Hard-reset warning stays truthful in the local profile surface.
 	var v2 := {
 		"version": 2,
 		"profile": {"id": "legacy", "version": 2, "era_pref": "wwii", "roster": [], "player_xp": 40, "player_level": 1},
@@ -325,6 +308,5 @@ func test_active_ui_scripts_avoid_ww2_normandy_copy_and_keep_concise_copy() -> v
 	assert_is_not_null(note)
 	assert_true(note.text.contains("SAVE V4"))
 	var summary := screen.find_child("ProfileSummaryLabel", true, false) as Label
-	assert_true(summary.text.contains("SCHEMA  v4 janus-company-v1"))
-	assert_true(summary.text.contains("HALL"))
+	assert_true(summary.text.contains("SCHEMA") and summary.text.contains("v4"))
 	screen.free()

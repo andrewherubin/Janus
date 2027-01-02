@@ -33,9 +33,11 @@ func test_load_enemies_returns_british_and_german_archetypes() -> void:
 	var svc := ContentService.new()
 	var enemies := svc.load_enemies()
 	assert_true(typeof(enemies) == TYPE_DICTIONARY)
-	assert_eq(enemies.size(), 8)
+	assert_eq(enemies.size(), 12)
 	assert_true(enemies.has("british_rifleman"))
 	assert_true(enemies.has("german_signaller"))
+	assert_true(enemies.has("british_sergeant"))
+	assert_true(enemies.has("german_mg_gunner"))
 	assert_false(enemies.has("german_soldier"))
 	for side in ["british_commonwealth", "german_empire"]:
 		var side_roles: Dictionary = {}
@@ -43,15 +45,17 @@ func test_load_enemies_returns_british_and_german_archetypes() -> void:
 			var entry: Dictionary = enemies[enemy_id]
 			if str(entry.get("side", "")) == side:
 				side_roles[str(entry.get("role", ""))] = true
-		assert_eq(side_roles, {"rifleman": true, "bomber": true, "sniper": true, "signaller": true})
+		assert_eq(side_roles, {"rifleman": true, "bomber": true, "sniper": true, "signaller": true, "sergeant": true, "mg_gunner": true})
 
 
 func test_get_default_enemy_ids_returns_sorted_active_ids() -> void:
 	var svc := ContentService.new()
 	var ids := svc.get_default_enemy_ids()
-	assert_true(ids.size() == 8)
+	assert_true(ids.size() == 12)
 	assert_true(ids.has("german_rifleman"))
 	assert_true(ids.has("british_rifleman"))
+	assert_true(ids.has("german_sergeant"))
+	assert_true(ids.has("british_mg_gunner"))
 	var sorted := ids.duplicate()
 	sorted.sort()
 	assert_eq(ids, sorted)

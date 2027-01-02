@@ -5,29 +5,57 @@ extends "res://tests/framework/test_case.gd"
 ## application to British/German 53-bone rigs, and headless actor stepping
 ## (AnimationTree aim/crouch/locomotion blend + action clips/events/parts/grips).
 
-const LIB_PATH := "res://game/assets/ww1/animations/ww1_rifle_combat_library.res"
-const MANIFEST_PATH := "res://game/assets/ww1/animations/rifle_combat_manifest.json"
-const GRIP_PATH := "res://game/assets/ww1/characters/grip_poses.json"
+const LIB_PATH := "res://game/assets/eras/ww1/animations/ww1_rifle_combat_library.res"
+const MANIFEST_PATH := "res://game/assets/eras/ww1/animations/rifle_combat_manifest.json"
+const GRIP_PATH := "res://game/assets/eras/ww1/characters/grip_poses.json"
 const TIMELINE_PATH := "res://game/src/rules/ww1_action_timeline.gd"
 const ACTOR_PATH := "res://lookdev/rifle_anim_lab/rifle_anim_actor.gd"
 const TRACK_PREFIX := "Armature/Skeleton3D:"
 const ATTACH_NODE := "WeaponAttach"
 
 const REQUIRED_CLIPS: Array[String] = [
-	"rifle_aim_idle", "rifle_aim_crouch", "rifle_aim_walk", "rifle_aim_jog",
-	"rifle_fire_recoil", "rifle_bolt_cycle", "rifle_reload_smle", "rifle_hit_flinch",
-	"rifle_bayonet_thrust", "rifle_death_fall",
-	"rifle_aim_idle_g98", "rifle_aim_crouch_g98", "rifle_aim_walk_g98", "rifle_aim_jog_g98",
-	"rifle_fire_recoil_g98", "rifle_bolt_cycle_g98", "rifle_reload_g98", "rifle_hit_flinch_g98",
-	"rifle_bayonet_thrust_g98", "rifle_death_fall_g98",
+	"rifle_aim_idle",
+	"rifle_aim_crouch",
+	"rifle_aim_walk",
+	"rifle_aim_jog",
+	"rifle_fire_recoil",
+	"rifle_bolt_cycle",
+	"rifle_reload_smle",
+	"rifle_hit_flinch",
+	"rifle_bayonet_thrust",
+	"rifle_death_fall",
+	"rifle_aim_idle_g98",
+	"rifle_aim_crouch_g98",
+	"rifle_aim_walk_g98",
+	"rifle_aim_jog_g98",
+	"rifle_fire_recoil_g98",
+	"rifle_bolt_cycle_g98",
+	"rifle_reload_g98",
+	"rifle_hit_flinch_g98",
+	"rifle_bayonet_thrust_g98",
+	"rifle_death_fall_g98",
 ]
 const LOOP_CLIPS: Array[String] = [
-	"rifle_aim_idle", "rifle_aim_crouch", "rifle_aim_walk", "rifle_aim_jog",
-	"rifle_aim_idle_g98", "rifle_aim_crouch_g98", "rifle_aim_walk_g98", "rifle_aim_jog_g98",
+	"rifle_aim_idle",
+	"rifle_aim_crouch",
+	"rifle_aim_walk",
+	"rifle_aim_jog",
+	"rifle_aim_idle_g98",
+	"rifle_aim_crouch_g98",
+	"rifle_aim_walk_g98",
+	"rifle_aim_jog_g98",
 ]
 const RETURN_TO_AIM_CLIPS: Array[String] = [
-	"rifle_fire_recoil", "rifle_bolt_cycle", "rifle_reload_smle", "rifle_hit_flinch", "rifle_bayonet_thrust",
-	"rifle_fire_recoil_g98", "rifle_bolt_cycle_g98", "rifle_reload_g98", "rifle_hit_flinch_g98", "rifle_bayonet_thrust_g98",
+	"rifle_fire_recoil",
+	"rifle_bolt_cycle",
+	"rifle_reload_smle",
+	"rifle_hit_flinch",
+	"rifle_bayonet_thrust",
+	"rifle_fire_recoil_g98",
+	"rifle_bolt_cycle_g98",
+	"rifle_reload_g98",
+	"rifle_hit_flinch_g98",
+	"rifle_bayonet_thrust_g98",
 ]
 
 
@@ -72,7 +100,7 @@ func test_library_tracks_metadata_loops_and_markers() -> void:
 		lib_names.append(str(n))
 	lib_names.sort()
 	var order: Array = []
-	for n2 in (lib_info.get("clip_order", []) as Array):
+	for n2 in lib_info.get("clip_order", []) as Array:
 		order.append(str(n2))
 	var order_sorted: Array = order.duplicate()
 	order_sorted.sort()
@@ -92,7 +120,9 @@ func test_library_tracks_metadata_loops_and_markers() -> void:
 		var meta: Dictionary = clip_meta.get(clip_name, {}) as Dictionary
 		var is_loop: bool = bool(meta.get("loop", false))
 		assert_eq(is_loop, LOOP_CLIPS.has(clip_name), "%s loop flag matches required loop set" % clip_name)
-		assert_in_delta(anim.length, float(meta.get("duration_s", -1.0)), 0.002, "%s duration matches manifest" % clip_name)
+		assert_in_delta(
+			anim.length, float(meta.get("duration_s", -1.0)), 0.002, "%s duration matches manifest" % clip_name
+		)
 		assert_eq(anim.loop_mode, Animation.LOOP_LINEAR if is_loop else Animation.LOOP_NONE, "%s loop mode" % clip_name)
 		assert_in_delta(anim.step, 1.0 / 30.0, 0.0001, "%s step is 30 fps" % clip_name)
 		assert_eq(anim.get_track_count(), 56, "%s has 56 tracks" % clip_name)
@@ -107,7 +137,10 @@ func test_library_tracks_metadata_loops_and_markers() -> void:
 		var other_tracks := 0
 		for ti in range(anim.get_track_count()):
 			var ttype: int = anim.track_get_type(ti)
-			assert_true(ttype == Animation.TYPE_ROTATION_3D or ttype == Animation.TYPE_POSITION_3D, "%s track %d is rotation/position only (no scale)" % [clip_name, ti])
+			assert_true(
+				ttype == Animation.TYPE_ROTATION_3D or ttype == Animation.TYPE_POSITION_3D,
+				"%s track %d is rotation/position only (no scale)" % [clip_name, ti]
+			)
 			var path: String = str(anim.track_get_path(ti))
 			if path == ATTACH_NODE:
 				if ttype == Animation.TYPE_POSITION_3D:
@@ -133,12 +166,17 @@ func test_library_tracks_metadata_loops_and_markers() -> void:
 			var last_p: Vector3 = Vector3.ZERO
 			for ki in range(kc):
 				var kt: float = anim.track_get_key_time(ti, ki)
-				assert_true(kt >= -0.0001 and kt <= anim.length + 0.001, "%s track %d key time in range" % [clip_name, ti])
+				assert_true(
+					kt >= -0.0001 and kt <= anim.length + 0.001, "%s track %d key time in range" % [clip_name, ti]
+				)
 				assert_true(kt > prev_t - 0.000001, "%s track %d keys sorted" % [clip_name, ti])
 				prev_t = kt
 				if ttype == Animation.TYPE_ROTATION_3D:
 					var q: Quaternion = anim.rotation_track_interpolate(ti, kt)
-					assert_true(is_finite(q.x) and is_finite(q.y) and is_finite(q.z) and is_finite(q.w), "%s track %d finite quat" % [clip_name, ti])
+					assert_true(
+						is_finite(q.x) and is_finite(q.y) and is_finite(q.z) and is_finite(q.w),
+						"%s track %d finite quat" % [clip_name, ti]
+					)
 					assert_in_delta(q.length(), 1.0, 0.001, "%s track %d unit quat" % [clip_name, ti])
 					if ki == 0:
 						first_q = q
@@ -154,13 +192,24 @@ func test_library_tracks_metadata_loops_and_markers() -> void:
 						first_p = p
 					last_p = p
 			if ttype == Animation.TYPE_ROTATION_3D:
-				assert_in_delta(anim.track_get_key_time(ti, 0), 0.0, 0.0001, "%s track %d starts at 0" % [clip_name, ti])
-				assert_in_delta(anim.track_get_key_time(ti, kc - 1), anim.length, 0.002, "%s track %d ends at clip length" % [clip_name, ti])
+				assert_in_delta(
+					anim.track_get_key_time(ti, 0), 0.0, 0.0001, "%s track %d starts at 0" % [clip_name, ti]
+				)
+				assert_in_delta(
+					anim.track_get_key_time(ti, kc - 1),
+					anim.length,
+					0.002,
+					"%s track %d ends at clip length" % [clip_name, ti]
+				)
 				if is_loop or RETURN_TO_AIM_CLIPS.has(clip_name):
-					assert_true(absf(first_q.dot(last_q)) > 0.9999, "%s track %d loop/return seam quat" % [clip_name, ti])
+					assert_true(
+						absf(first_q.dot(last_q)) > 0.9999, "%s track %d loop/return seam quat" % [clip_name, ti]
+					)
 			else:
 				if is_loop or RETURN_TO_AIM_CLIPS.has(clip_name):
-					assert_less(first_p.distance_to(last_p), 0.0005, "%s track %d loop/return seam pos" % [clip_name, ti])
+					assert_less(
+						first_p.distance_to(last_p), 0.0005, "%s track %d loop/return seam pos" % [clip_name, ti]
+					)
 		assert_eq(rot_bones.size(), 53, "%s keys all 53 bone rotations" % clip_name)
 		assert_eq(pelvis_pos, 1, "%s has one pelvis position track" % clip_name)
 		assert_eq(attach_pos, 1, "%s has WeaponAttach position track" % clip_name)
@@ -174,7 +223,12 @@ func test_library_tracks_metadata_loops_and_markers() -> void:
 			var mname: String = _marker_unique_name(ename, seen)
 			assert_true(anim.has_marker(StringName(mname)), "%s missing event marker %s" % [clip_name, mname])
 			if anim.has_marker(StringName(mname)):
-				assert_in_delta(anim.get_marker_time(StringName(mname)), float(ev.get("t", 0.0)), 0.001, "%s marker %s time" % [clip_name, mname])
+				assert_in_delta(
+					anim.get_marker_time(StringName(mname)),
+					float(ev.get("t", 0.0)),
+					0.001,
+					"%s marker %s time" % [clip_name, mname]
+				)
 
 
 func test_manifest_events_parts_contract_and_timeline_parity() -> void:
@@ -183,7 +237,18 @@ func test_manifest_events_parts_contract_and_timeline_parity() -> void:
 	var groups: Dictionary = manifest.get("variant_groups", {}) as Dictionary
 	var timeline: GDScript = load(TIMELINE_PATH) as GDScript
 	assert_is_not_null(timeline)
-	for group in ["rifle_aim_idle", "rifle_aim_crouch", "rifle_aim_walk", "rifle_aim_jog", "rifle_fire_recoil", "rifle_bolt_cycle", "rifle_reload", "rifle_hit_flinch", "rifle_bayonet_thrust", "rifle_death_fall"]:
+	for group in [
+		"rifle_aim_idle",
+		"rifle_aim_crouch",
+		"rifle_aim_walk",
+		"rifle_aim_jog",
+		"rifle_fire_recoil",
+		"rifle_bolt_cycle",
+		"rifle_reload",
+		"rifle_hit_flinch",
+		"rifle_bayonet_thrust",
+		"rifle_death_fall"
+	]:
 		assert_has(groups, group, "variant group missing: %s" % group)
 		if groups.has(group):
 			var g: Dictionary = groups[group] as Dictionary
@@ -207,43 +272,77 @@ func test_manifest_events_parts_contract_and_timeline_parity() -> void:
 		var expected_reload: float = float((spec["reload"] as Dictionary)["duration_s"])
 		assert_in_delta(float(c["duration_s"]), expected_reload, 0.001, "%s reload duration matches timeline" % cname)
 		var bolt_c: Dictionary = clips[groups["rifle_bolt_cycle"][wid]] as Dictionary
-		assert_in_delta(float(bolt_c["duration_s"]), float(spec["bolt_cycle_s"]), 0.001, "%s bolt duration matches timeline" % wid)
+		assert_in_delta(
+			float(bolt_c["duration_s"]), float(spec["bolt_cycle_s"]), 0.001, "%s bolt duration matches timeline" % wid
+		)
 		var bay_c: Dictionary = clips[groups["rifle_bayonet_thrust"][wid]] as Dictionary
-		assert_in_delta(float(bay_c["duration_s"]), float((spec["bayonet"] as Dictionary)["duration_s"]), 0.001, "%s bayonet duration matches timeline" % wid)
+		assert_in_delta(
+			float(bay_c["duration_s"]),
+			float((spec["bayonet"] as Dictionary)["duration_s"]),
+			0.001,
+			"%s bayonet duration matches timeline" % wid
+		)
 		# Bolt event schedule parity.
 		var spec_bolt: Array = spec["bolt_events"] as Array
 		var bolt_events: Array = bolt_c["events"] as Array
 		assert_eq(bolt_events.size(), spec_bolt.size(), "%s bolt event count" % wid)
 		for i in range(mini(bolt_events.size(), spec_bolt.size())):
-			assert_eq(str((bolt_events[i] as Dictionary)["event"]), str((spec_bolt[i] as Dictionary)["event"]), "bolt event %d name" % i)
-			assert_in_delta(float((bolt_events[i] as Dictionary)["t"]), float((spec_bolt[i] as Dictionary)["t"]), 0.001, "bolt event %d time" % i)
+			assert_eq(
+				str((bolt_events[i] as Dictionary)["event"]),
+				str((spec_bolt[i] as Dictionary)["event"]),
+				"bolt event %d name" % i
+			)
+			assert_in_delta(
+				float((bolt_events[i] as Dictionary)["t"]),
+				float((spec_bolt[i] as Dictionary)["t"]),
+				0.001,
+				"bolt event %d time" % i
+			)
 		# Reload event schedule parity.
 		var spec_reload_ev: Array = (spec["reload"] as Dictionary)["events"] as Array
 		var rel_events: Array = c["events"] as Array
 		assert_eq(rel_events.size(), spec_reload_ev.size(), "%s reload event count" % wid)
 		for i2 in range(mini(rel_events.size(), spec_reload_ev.size())):
-			assert_eq(str((rel_events[i2] as Dictionary)["event"]), str((spec_reload_ev[i2] as Dictionary)["event"]), "%s reload event %d name" % [wid, i2])
-			assert_in_delta(float((rel_events[i2] as Dictionary)["t"]), float((spec_reload_ev[i2] as Dictionary)["t"]), 0.001, "%s reload event %d time" % [wid, i2])
+			assert_eq(
+				str((rel_events[i2] as Dictionary)["event"]),
+				str((spec_reload_ev[i2] as Dictionary)["event"]),
+				"%s reload event %d name" % [wid, i2]
+			)
+			assert_in_delta(
+				float((rel_events[i2] as Dictionary)["t"]),
+				float((spec_reload_ev[i2] as Dictionary)["t"]),
+				0.001,
+				"%s reload event %d time" % [wid, i2]
+			)
 		# Part track arrays: dense 30 fps snapshots matching frame_count.
 		var pt: Dictionary = c["part_tracks"] as Dictionary
 		var fc: int = int(c["frame_count"])
 		assert_eq(int(pt.get("frame_count", -1)), fc)
-		for key in ["bolt_lift_deg", "bolt_travel_m", "trigger_pull", "mag_drop_m", "magazine_visible", "fresh_magazine_visible", "clip_visible", "clip_rounds_pushed"]:
+		for key in [
+			"bolt_lift_deg",
+			"bolt_travel_m",
+			"trigger_pull",
+			"mag_drop_m",
+			"magazine_visible",
+			"fresh_magazine_visible",
+			"clip_visible",
+			"clip_rounds_pushed"
+		]:
 			assert_eq((pt[key] as Array).size(), fc, "%s part track %s length" % [cname, key])
 		var max_lift := 0.0
 		var max_travel := 0.0
-		for lv in (pt["bolt_lift_deg"] as Array):
+		for lv in pt["bolt_lift_deg"] as Array:
 			max_lift = maxf(max_lift, float(lv))
-		for tv in (pt["bolt_travel_m"] as Array):
+		for tv in pt["bolt_travel_m"] as Array:
 			max_travel = maxf(max_travel, float(tv))
 		assert_in_delta(max_lift, 62.0, 1.0, "%s bolt lift reaches 62 deg" % cname)
 		assert_in_delta(max_travel, 0.085, 0.002, "%s bolt travel reaches 0.085 m" % cname)
 		if wid == "smle_no1_mk3":
 			var max_mag := 0.0
 			var fresh_frames := 0
-			for mv in (pt["mag_drop_m"] as Array):
+			for mv in pt["mag_drop_m"] as Array:
 				max_mag = maxf(max_mag, float(mv))
-			for fv in (pt["fresh_magazine_visible"] as Array):
+			for fv in pt["fresh_magazine_visible"] as Array:
 				if bool(fv):
 					fresh_frames += 1
 			assert_greater(max_mag, 0.12, "SMLE magazine drops (positive drop distance)")
@@ -252,10 +351,10 @@ func test_manifest_events_parts_contract_and_timeline_parity() -> void:
 		else:
 			var clip_frames := 0
 			var max_rounds := 0
-			for cv in (pt["clip_visible"] as Array):
+			for cv in pt["clip_visible"] as Array:
 				if bool(cv):
 					clip_frames += 1
-			for rv in (pt["clip_rounds_pushed"] as Array):
+			for rv in pt["clip_rounds_pushed"] as Array:
 				max_rounds = maxi(max_rounds, int(rv))
 			assert_greater(clip_frames, 10, "G98 stripper clip prop appears")
 			assert_eq(max_rounds, 5, "G98 rounds pushed reaches 5")
@@ -277,8 +376,8 @@ func test_manifest_events_parts_contract_and_timeline_parity() -> void:
 	assert_in_delta(float((pc.get("Bolt", {}) as Dictionary).get("travel_rest_to_open_m", 0.0)), 0.085, 0.001)
 	assert_in_delta(float((pc.get("Trigger", {}) as Dictionary).get("pull_deg", 0.0)), -16.0, 0.001)
 	# Manifest file hashes, license/provenance and honest gaps.
-	var base := "res://game/assets/ww1/animations/"
-	for item_v in (manifest.get("files", []) as Array):
+	var base := "res://game/assets/eras/ww1/animations/"
+	for item_v in manifest.get("files", []) as Array:
 		var item: Dictionary = item_v as Dictionary
 		var path: String = base + str(item.get("file", ""))
 		assert_true(FileAccess.file_exists(path), "manifest file missing: %s" % path)
@@ -302,10 +401,10 @@ func test_library_loads_and_resolves_on_british_and_german_rigs() -> void:
 	var lib: AnimationLibrary = _library()
 	var bone_names: Array = (manifest.get("target_rig", {}) as Dictionary).get("bone_names", []) as Array
 	var rigs := [
-		"res://game/assets/ww1/characters/british/british_rifleman_lod0.glb",
-		"res://game/assets/ww1/characters/british/british_rifleman_lod1.glb",
-		"res://game/assets/ww1/characters/german/german_rifleman_lod0.glb",
-		"res://game/assets/ww1/characters/german/german_rifleman_lod1.glb",
+		"res://game/assets/eras/ww1/characters/british/british_rifleman_lod0.glb",
+		"res://game/assets/eras/ww1/characters/british/british_rifleman_lod1.glb",
+		"res://game/assets/eras/ww1/characters/german/german_rifleman_lod0.glb",
+		"res://game/assets/eras/ww1/characters/german/german_rifleman_lod1.glb",
 	]
 	for rig_path in rigs:
 		var doc := GLTFDocument.new()
@@ -332,7 +431,9 @@ func test_library_loads_and_resolves_on_british_and_german_rigs() -> void:
 				var path: String = str(anim.track_get_path(ti))
 				if path.begins_with(TRACK_PREFIX):
 					var bone: String = path.substr(TRACK_PREFIX.length())
-					assert_true(rig_bones.has(bone), "%s clip %s track bone %s resolves" % [rig_path, str(clip_name_v), bone])
+					assert_true(
+						rig_bones.has(bone), "%s clip %s track bone %s resolves" % [rig_path, str(clip_name_v), bone]
+					)
 				else:
 					assert_eq(path, ATTACH_NODE)
 		scene.free()
@@ -500,17 +601,26 @@ func test_runtime_actor_states_actions_events_parts_and_grips() -> void:
 		assert_greater(_pose_delta(poses["idle"], poses["crouch"]), 5.0, "%s crouch changes pose" % wid)
 		# State parameter wiring (AnimationTree parameter values).
 		actor.set_state(2.4, 0.0)
-		assert_in_delta(float(actor.tree.get("parameters/loco/blend_position")), 2.4, 0.01, "%s loco param readback" % wid)
+		assert_in_delta(
+			float(actor.tree.get("parameters/loco/blend_position")), 2.4, 0.01, "%s loco param readback" % wid
+		)
 		actor.set_state(0.0, 1.0)
-		assert_in_delta(float(actor.tree.get("parameters/crouch_blend/blend_amount")), 1.0, 0.01, "%s crouch param readback" % wid)
+		assert_in_delta(
+			float(actor.tree.get("parameters/crouch_blend/blend_amount")), 1.0, 0.01, "%s crouch param readback" % wid
+		)
 		# Action clips: manifest events/part tracks + baked clip poses sampled in
 		# sync, frame by frame.
 		var action_checks := {
 			"rifle_fire_recoil": {"events": ["trigger_pull", "shot_fired"], "trigger": true},
-			"rifle_bolt_cycle": {"events": ["bolt_cycle_start", "bolt_unlock", "bolt_back", "casing_eject", "bolt_forward", "bolt_lock"], "bolt": true},
+			"rifle_bolt_cycle":
+			{
+				"events": ["bolt_cycle_start", "bolt_unlock", "bolt_back", "casing_eject", "bolt_forward", "bolt_lock"],
+				"bolt": true
+			},
 			"rifle_reload": {"events": ["reload_start", "bolt_unlock", "bolt_back", "reload_ready"], "reload": true},
 			"rifle_hit_flinch": {"events": ["hit", "flinch_peak", "flinch_recover"]},
-			"rifle_bayonet_thrust": {"events": ["bayonet_start", "bayonet_hit_open", "bayonet_hit_close", "bayonet_end"]},
+			"rifle_bayonet_thrust":
+			{"events": ["bayonet_start", "bayonet_hit_open", "bayonet_hit_close", "bayonet_end"]},
 		}
 		for group_v in action_checks.keys():
 			var group: String = str(group_v)
@@ -549,7 +659,7 @@ func test_runtime_actor_states_actions_events_parts_and_grips() -> void:
 					max_right_err = maxf(max_right_err, float(ge2["right_wrist_error_m"]))
 			assert_false(actor.action_active, "%s %s finishes" % [wid, group])
 			var names: Array = _event_names(actor.emitted_events)
-			for req in (chk["events"] as Array):
+			for req in chk["events"] as Array:
 				assert_true(names.has(str(req)), "%s %s event %s" % [wid, group, str(req)])
 			assert_less_equal(max_left_err, 0.02, "%s %s left support stays on weapon" % [wid, group])
 			if not bool(chk.get("bolt", false)) and not bool(chk.get("reload", false)):

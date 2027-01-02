@@ -189,7 +189,7 @@ def _cached_traits() -> Dict[str, Any]:
 
 @lru_cache(maxsize=None)
 def _cached_identity() -> Dict[str, Any]:
-    return _read_data_json("ww1/identity_ww1.json")
+    return _read_data_json("eras/ww1/identity_ww1.json")
 
 
 @lru_cache(maxsize=None)

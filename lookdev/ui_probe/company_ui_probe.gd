@@ -220,7 +220,7 @@ func _showroom_contract(root: Node, node_name: String, key: String, expected_fac
 			target_ok = target_ok and (vp as SubViewport).size.y >= 900
 		var cont_ok := cont is SubViewportContainer and (cont as SubViewportContainer).stretch and (cont as SubViewportContainer).texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		ok = bool(show.call("is_using_ww1_rig")) and int(show.call("get_character_lod")) == 0 \
-			and path.begins_with("res://game/assets/ww1/characters/") and path.ends_with("_lod0.glb") \
+			and path.begins_with("res://game/assets/eras/ww1/characters/") and path.ends_with("_lod0.glb") \
 			and vp_ok and target_ok and cont_ok \
 			and show.call("get_weapon_node") != null and ["smle_no1_mk3", "gewehr_98"].has(str(show.call("get_weapon_id"))) \
 			and (show.call("get_light_nodes") as Array).size() >= 4 \

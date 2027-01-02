@@ -2,7 +2,7 @@
 
 Run:
   blender --background --python tools/ww1_art/audit_ww1_meshes.py -- \
-      --dir game/assets/ww1/characters [--json-out audit.json]
+      --dir game/assets/eras/ww1/characters [--json-out audit.json]
 
 Reports per GLB: degenerate/zero-area triangles, exact duplicate triangles,
 loose vertices, non-manifold / boundary edges (after position welding),

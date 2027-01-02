@@ -8,8 +8,8 @@ extends "res://tests/framework/test_case.gd"
 const Rules = preload("res://game/src/rules/ww1_trench_mission_rules.gd")
 const TimelineScript = preload("res://game/src/rules/ww1_action_timeline.gd")
 
-const SECTOR_PATH := "res://game/data/ww1/sector_ancre_juniper.json"
-const MISSIONS_PATH := "res://game/data/ww1/missions_ww1.json"
+const SECTOR_PATH := "res://game/data/eras/ww1/sector_ancre_juniper.json"
+const MISSIONS_PATH := "res://game/data/eras/ww1/missions_ww1.json"
 const ENEMIES_PATH := "res://game/data/enemies.json"
 const BRITISH := "british_commonwealth"
 const GERMAN := "german_empire"
@@ -168,6 +168,7 @@ func test_player_vitals_damage_ff_bleed_revive_no_regen_snapshot() -> void:
 func test_enemy_rosters_waves_probe_schedule_and_hit_math() -> void:
 	var strong: Array = Rules.defender_archetype_roster("strongpoint", 6)
 	assert_eq(strong.size(), 6)
+	# strongpoint pattern cycles through its roster, so 6 defenders draw first 6 slots
 	assert_true(strong.has("rifleman") and strong.has("bomber") and strong.has("sniper") and strong.has("signaller"))
 	var bay: Array = Rules.defender_archetype_roster("fire_bay", 3)
 	assert_eq(bay.size(), 3)
@@ -181,6 +182,7 @@ func test_enemy_rosters_waves_probe_schedule_and_hit_math() -> void:
 	var w1: Array = Rules.wave_archetypes(1, 6)
 	assert_eq(w1.size(), 6)
 	assert_true(w1.has("bomber") or w0.has("bomber"))
+	assert_true(w1.has("sergeant") or w1.has("mg_gunner"))
 	var schedule: Array = Rules.defense_probe_schedule()
 	assert_greater_equal(schedule.size(), 4)
 	var roles: Array = []
@@ -747,21 +749,21 @@ func test_trench_mission_runtime_files_assets_and_scene_contract() -> void:
 		"res://lookdev/trench_runtime/mission_visual_probe.gd",
 		"res://lookdev/trench_runtime/mission_guidance_probe.gd",
 		"res://lookdev/trench_runtime/mission_reload_probe.gd",
-		"res://game/assets/ww1/animations/ww1_animation_library.res",
-		"res://game/assets/ww1/characters/grip_poses.json",
-		"res://game/assets/ww1/characters/british/british_rifleman_lod0.glb",
-		"res://game/assets/ww1/characters/british/british_rifleman_lod1.glb",
-		"res://game/assets/ww1/characters/british/british_rifleman_lod2.glb",
-		"res://game/assets/ww1/characters/german/german_rifleman_lod0.glb",
-		"res://game/assets/ww1/characters/german/german_rifleman_lod1.glb",
-		"res://game/assets/ww1/characters/german/german_rifleman_lod2.glb",
-		"res://game/assets/ww1/characters/british/british_rifleman_fp_arms.glb",
-		"res://game/assets/ww1/characters/german/german_rifleman_fp_arms.glb",
-		"res://game/assets/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod0.glb",
-		"res://game/assets/ww1/weapons/smle_no1_mk3/smle_no1_mk3_world.glb",
-		"res://game/assets/ww1/weapons/gewehr_98/gewehr_98_lod0.glb",
-		"res://game/assets/ww1/weapons/gewehr_98/gewehr_98_world.glb",
-		"res://game/assets/ww1/audio/ww1_audio_manifest.json",
+		"res://game/assets/eras/ww1/animations/ww1_animation_library.res",
+		"res://game/assets/eras/ww1/characters/grip_poses.json",
+		"res://game/assets/eras/ww1/characters/british/british_rifleman_lod0.glb",
+		"res://game/assets/eras/ww1/characters/british/british_rifleman_lod1.glb",
+		"res://game/assets/eras/ww1/characters/british/british_rifleman_lod2.glb",
+		"res://game/assets/eras/ww1/characters/german/german_rifleman_lod0.glb",
+		"res://game/assets/eras/ww1/characters/german/german_rifleman_lod1.glb",
+		"res://game/assets/eras/ww1/characters/german/german_rifleman_lod2.glb",
+		"res://game/assets/eras/ww1/characters/british/british_rifleman_fp_arms.glb",
+		"res://game/assets/eras/ww1/characters/german/german_rifleman_fp_arms.glb",
+		"res://game/assets/eras/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod0.glb",
+		"res://game/assets/eras/ww1/weapons/smle_no1_mk3/smle_no1_mk3_world.glb",
+		"res://game/assets/eras/ww1/weapons/gewehr_98/gewehr_98_lod0.glb",
+		"res://game/assets/eras/ww1/weapons/gewehr_98/gewehr_98_world.glb",
+		"res://game/assets/eras/ww1/audio/ww1_audio_manifest.json",
 	]:
 		assert_true(FileAccess.file_exists(path), "missing runtime contract file %s" % path)
 	var packed: PackedScene = load("res://game/src/ui/trench_mission.tscn") as PackedScene

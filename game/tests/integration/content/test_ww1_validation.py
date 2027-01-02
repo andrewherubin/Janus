@@ -24,9 +24,9 @@ from content.ww1_validation import (
 )
 
 ROOT = Path(__file__).resolve().parents[4]
-SECTOR_PATH = ROOT / "game" / "data" / "ww1" / "sector_ancre_juniper.json"
-ROLES_PATH = ROOT / "game" / "data" / "ww1" / "roles_ww1.json"
-MISSIONS_PATH = ROOT / "game" / "data" / "ww1" / "missions_ww1.json"
+SECTOR_PATH = ROOT / "game" / "data" / "eras" / "ww1" / "sector_ancre_juniper.json"
+ROLES_PATH = ROOT / "game" / "data" / "eras" / "ww1" / "roles_ww1.json"
+MISSIONS_PATH = ROOT / "game" / "data" / "eras" / "ww1" / "missions_ww1.json"
 BASE_SECTOR = json.loads(SECTOR_PATH.read_text(encoding="utf-8"))
 BASE_ROLES = json.loads(ROLES_PATH.read_text(encoding="utf-8"))
 BASE_MISSIONS = json.loads(MISSIONS_PATH.read_text(encoding="utf-8"))

@@ -30,12 +30,12 @@ func test_feel_lab_files_and_telemetry_fixtures_exist() -> void:
 		"res://lookdev/feel_lab/feel_lab.gd",
 		"res://lookdev/feel_lab/feel_rig.gd",
 		"res://lookdev/feel_lab/feel_audio.gd",
-		"res://game/assets/ww1/characters/grip_poses.json",
-		"res://game/assets/ww1/audio/ww1_audio_manifest.json",
-		"res://game/assets/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod0.glb",
-		"res://game/assets/ww1/weapons/gewehr_98/gewehr_98_lod0.glb",
-		"res://game/assets/ww1/characters/british/british_rifleman_fp_arms.glb",
-		"res://game/assets/ww1/characters/german/german_rifleman_fp_arms.glb",
+		"res://game/assets/eras/ww1/characters/grip_poses.json",
+		"res://game/assets/eras/ww1/audio/ww1_audio_manifest.json",
+		"res://game/assets/eras/ww1/weapons/smle_no1_mk3/smle_no1_mk3_lod0.glb",
+		"res://game/assets/eras/ww1/weapons/gewehr_98/gewehr_98_lod0.glb",
+		"res://game/assets/eras/ww1/characters/british/british_rifleman_fp_arms.glb",
+		"res://game/assets/eras/ww1/characters/german/german_rifleman_fp_arms.glb",
 		"res://lookdev/feel_lab/telemetry/smle_no1_mk3_sequence.json",
 		"res://lookdev/feel_lab/telemetry/gewehr_98_sequence.json",
 		"res://lookdev/feel_lab/telemetry/summary.json",
@@ -155,7 +155,7 @@ func test_fixture_checks_all_pass_and_match_timeline_rules() -> void:
 
 
 func test_fixture_audio_integration_matches_manifest_and_timeline() -> void:
-	var manifest := _load_json("res://game/assets/ww1/audio/ww1_audio_manifest.json")
+	var manifest := _load_json("res://game/assets/eras/ww1/audio/ww1_audio_manifest.json")
 	var event_ids: Dictionary = {}
 	for ev in (manifest.get("events", []) as Array):
 		event_ids[str((ev as Dictionary).get("event_id", ""))] = true

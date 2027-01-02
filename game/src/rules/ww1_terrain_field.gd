@@ -11,7 +11,7 @@ extends RefCounted
 ## `pocket.fixtures.json` carries Python-generated parity samples for all four plus
 ## slope. Coordinates are pocket-local metres: x in [-128, 128], z in [-160, 160].
 
-const DEFAULT_DIR := "res://game/assets/ww1/pocket"
+const DEFAULT_DIR := "res://game/assets/eras/ww1/pocket"
 const HEIGHT_FILE := "pocket.height16.bin"
 const STRIP_FILE := "pocket.strip.bin"
 

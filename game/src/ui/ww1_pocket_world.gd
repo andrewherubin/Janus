@@ -8,14 +8,14 @@ extends Node3D
 ## kit (MultiMesh per module sharing the 9-material palette). Heavy work is
 ## spread across frames (`build_async`) and reports load timings in `load_stats`.
 ## The 8-layer terrain shader, 2K atlases, 512 detail LUT and overcast HDRI sky
-## are shared with the 128 m look-dev patch under `res://game/assets/ww1/terrain/`.
+## are shared with the 128 m look-dev patch under `res://game/assets/eras/ww1/terrain/`.
 
 signal progress(stage: String, fraction: float)
 signal world_ready
 
-const POCKET_DIR := "res://game/assets/ww1/pocket/"
-const TERRAIN_DIR := "res://game/assets/ww1/terrain/"
-const KIT_DIR := "res://game/assets/ww1/trench_kit/"
+const POCKET_DIR := "res://game/assets/eras/ww1/pocket/"
+const TERRAIN_DIR := "res://game/assets/eras/ww1/terrain/"
+const KIT_DIR := "res://game/assets/eras/ww1/trench_kit/"
 const SHADER_TERRAIN := "res://game/shaders/ww1/terrain_ww1.gdshader"
 const SHADER_WATER := "res://game/shaders/ww1/water_puddle.gdshader"
 const SHADER_SKY_FALLBACK := "res://game/shaders/overcast_sky.gdshader"

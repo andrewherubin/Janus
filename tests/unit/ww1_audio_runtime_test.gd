@@ -77,8 +77,8 @@ func test_manifest_and_all_p0_assets_load():
 	assert_true(runtime.manifest_loaded, "canonical manifest should load")
 	assert_eq(runtime.manifest_errors().size(), 0)
 	assert_true(FileAccess.file_exists(Rules.MANIFEST_PATH))
-	assert_eq(Rules.MANIFEST_PATH, "res://game/assets/ww1/audio/ww1_audio_manifest.json")
-	assert_eq(Rules.MANIFEST_REL_PATH, "game/assets/ww1/audio/ww1_audio_manifest.json")
+	assert_eq(Rules.MANIFEST_PATH, "res://game/assets/eras/ww1/audio/ww1_audio_manifest.json")
+	assert_eq(Rules.MANIFEST_REL_PATH, "game/assets/eras/ww1/audio/ww1_audio_manifest.json")
 	var manifest: Dictionary = runtime.manifest
 	assert_eq(manifest.get("schema", ""), Rules.EXPECTED_SCHEMA)
 	assert_eq((manifest.get("events", []) as Array).size(), 65)
@@ -836,7 +836,7 @@ func test_limiter_stress_check_and_peak_meter_hooks():
 func test_unknown_manifest_path_is_safe():
 	var missing: Node = RuntimeScript.new()
 	missing.auto_initialize = false
-	var loaded: bool = missing.initialize("res://game/assets/ww1/audio/no_such_manifest.json")
+	var loaded: bool = missing.initialize("res://game/assets/eras/ww1/audio/no_such_manifest.json")
 	assert_false(loaded)
 	assert_false(missing.manifest_loaded)
 	assert_false(missing.initialize_error.is_empty())

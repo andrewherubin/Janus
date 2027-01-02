@@ -3,8 +3,8 @@ extends "res://tests/framework/test_case.gd"
 ## Deterministic WW1 kit collider/support proxy tests over the committed
 ## trench-kit manifest colliders + pocket_kit.json transforms.
 
-const POCKET_DIR := "res://game/assets/ww1/pocket"
-const KIT_MANIFEST := "res://game/assets/ww1/trench_kit/manifest.json"
+const POCKET_DIR := "res://game/assets/eras/ww1/pocket"
+const KIT_MANIFEST := "res://game/assets/eras/ww1/trench_kit/manifest.json"
 
 
 func _json(path: String) -> Dictionary:

@@ -813,6 +813,60 @@ func _refresh_section_coverage(era: String, side: String) -> void:
 	if typeof(warnings_raw) == TYPE_ARRAY:
 		for warning in (warnings_raw as Array):
 			lines.append("NOTE: %s" % str(warning))
+	# Phase 4: Add Section Work state from lobby snapshots
+	if SessionNet.section_state and not SessionNet.section_state.is_empty():
+		lines.append("")
+		lines.append("-- SECTION WORK STATE (PHASE 4) --")
+		var phase: String = str(SessionNet.section_state.get("phase", "unknown"))
+		var clock: float = float(SessionNet.section_state.get("clock", 0.0))
+		lines.append("Phase: %s | Clock: %.1fs" % [phase.to_upper(), clock])
+		# Crew-task progress/worker
+		if SessionNet.section_state.has("crew_tasks"):
+			var tasks: Array = SessionNet.section_state["crew_tasks"]
+			for task in tasks:
+				if typeof(task) == TYPE_DICTIONARY:
+					lines.append("Task: %s (%s) - %.1fs remaining" % [
+						str(task.get("task_id", "")),
+						"specialist" if bool(task.get("specialist", false)) else "generic",
+						float(task.get("remaining_seconds", 0.0)),
+					])
+		# Lane/breach status
+		if SessionNet.section_state.has("lanes"):
+			var lanes: Array = SessionNet.section_state["lanes"]
+			for lane in lanes:
+				if typeof(lane) == TYPE_DICTIONARY:
+					lines.append("Lane %s: deficit=%.1f (breached: %s)" % [
+						str(lane.get("lane_id", "")),
+						float(lane.get("deficit", 0.0)),
+						"YES" if bool(lane.get("breached", false)) else "NO",
+					])
+		# Downed/bleed/revive
+		if SessionNet.section_state.has("downed"):
+			var downed: Dictionary = SessionNet.section_state["downed"]
+			lines.append("DOWNED: peer=%d, bleed_remaining=%.1fs" % [
+				int(downed.get("downed_peer_id", 0)),
+				float(downed.get("bleed_remaining", 0.0)),
+			])
+		# Relief gate/abandon timer
+		if SessionNet.section_state.has("relief_gate"):
+			var gate: Dictionary = SessionNet.section_state["relief_gate"]
+			lines.append("Relief: %s (waiting: %s)" % [
+				str(gate.get("status", "unknown")),
+				", ".join(PackedStringArray(gate.get("waiting_ids", []))),
+			])
+		# Credits compact
+		if SessionNet.section_state.has("credits"):
+			var credits: Dictionary = SessionNet.section_state["credits"]
+			var credit_parts: Array[String] = []
+			for peer_id in credits.keys():
+				var peer_credits: Dictionary = credits[peer_id]
+				var peer_total := 0
+				for task_id in peer_credits.keys():
+					peer_total += int(peer_credits[task_id])
+				if peer_total > 0:
+					credit_parts.append("p%d: %d" % [int(peer_id), peer_total])
+			if not credit_parts.is_empty():
+				lines.append("Credits: %s" % ", ".join(credit_parts))
 	_coverage_label.text = "\n".join(lines)
 
 
@@ -950,7 +1004,34 @@ func _make_slot_row(who: String, locked: bool, is_me: bool, is_host: bool, open_
 	lock_glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	lock_glyph.tooltip_text = "Locked" if locked else "Waiting"
 	h.add_child(lock_glyph)
+	# Phase 4: Teammate glyph/soft-role rows
+	if not open_slot:
+		_add_teammate_role_glyphs(h, who, is_me)
 	return row
+
+
+func _add_teammate_role_glyphs(container: HBoxContainer, player_name: String, is_me: bool) -> void:
+	"""Phase 4: Adds soft-role glyphs (overwatch/assault/aid/etc.) to teammate rows."""
+	# Phase 4: Read from SessionNet.players to get merc capabilities
+	for peer_id in SessionNet.players.keys():
+		var p: Dictionary = SessionNet.players[peer_id]
+		if str(p.get("name", "")) == player_name:
+			var caps: Dictionary = p.get("merc_capabilities", {})
+			var roles: Array[String] = []
+			# Derive soft roles from capabilities (>=2 effective)
+			for cap_id in caps.keys():
+				if float(caps.get(cap_id, 0.0)) >= 2.0:
+					roles.append(cap_id)
+			# Add glyphs for key roles
+			if roles.has("overwatch"):
+				container.add_child(UITheme.make_glyph("eye", 9.0, UITheme.COLOR_BRASS_PALE, 0.85))
+			if roles.has("aid"):
+				container.add_child(UITheme.make_glyph("cross", 9.0, UITheme.COLOR_SUCCESS, 0.85))
+			if roles.has("assault"):
+				container.add_child(UITheme.make_glyph("target", 9.0, UITheme.COLOR_DANGER, 0.85))
+			if roles.has("recon"):
+				container.add_child(UITheme.make_glyph("search", 9.0, UITheme.COLOR_INFO, 0.85))
+			break
 
 
 func _refresh_slots(my_id: int) -> void:
