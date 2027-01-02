@@ -563,11 +563,31 @@ def multi_clients(clients: Optional[int], scenarios: List[str]) -> int:
 
 
 def _resolve_godot_bin(explicit: Optional[str]) -> Optional[str]:
+    """Resolve the Godot 4.8 binary path.
+
+    Discovery order:
+    1. Explicit --godot argument
+    2. GODOT_BIN environment variable
+    3. Local repo paths (tools/godot/4.8/)
+    4. PATH (godot, godot4, godot4.8)
+    """
     if explicit:
         return explicit
     env = os.environ.get("GODOT_BIN")
     if env:
         return env
+
+    # Check local repo paths (matching launch.ps1 discovery)
+    repo_root = Path(__file__).resolve().parent.parent
+    local_candidates = [
+        repo_root / "tools" / "godot" / "4.8" / "Godot_v4.8-stable_win64.exe",
+        repo_root / "tools" / "godot" / "4.8" / "Godot_v4.8-stable_win64_console.exe",
+    ]
+    for candidate in local_candidates:
+        if candidate.exists():
+            return str(candidate)
+
+    # Check PATH
     for name in ("godot", "godot4", "godot4.8"):
         found = shutil.which(name)
         if found:
