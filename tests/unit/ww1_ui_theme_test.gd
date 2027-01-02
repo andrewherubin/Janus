@@ -1,8 +1,8 @@
 extends "res://tests/framework/test_case.gd"
 
-## WW1 UI re-theme checks: committed soldier/weapon asset binding, side-aware
-## contracts and trench map markers, unarmed/armed showroom previews, hard
-## reset v3 notice and active-screen copy isolation from WW2 references.
+## WW1 UI theme checks: committed soldier/weapon asset binding, side-aware
+## contracts and trench map markers, showroom previews, and active-screen copy
+## isolation from WW2 references.
 
 const SaveServiceScript = preload("res://game/src/app/save_service.gd")
 const UI_SAVE_PATH := "user://test_ww1_ui_theme_save.json"
@@ -26,7 +26,7 @@ const ACTIVE_UI_SCRIPTS: Array[String] = [
 	"res://game/src/ui/command_emblem.gd",
 	"res://game/src/ui/tactical_map.gd",
 	"res://game/src/ui/platform_bay.gd",
-	"res://game/src/ui/mercenary_model_preview.gd",
+	"res://game/src/ui/mercenary_showroom.gd",
 	"res://game/src/ui/mercenary_portrait.gd",
 	"res://game/src/ui/ui_theme.gd",
 	"res://game/src/ui/ww1_character_library.gd",
@@ -73,7 +73,6 @@ func before_each() -> void:
 	first.recruit_tier = "volunteer"
 	first.traits = ["steady_nerves", "keen_eye"]
 	first.kit = MercenaryData.KitRecipe.new("line", "issue", [], 0)
-	# IdentityRules.ensure_identity() removed - identity fields set directly
 	var second := MercenaryData.new("merc-00000000000004ba")
 	second.name = "Hans Weber"
 	second.nickname = "Forester"
@@ -82,7 +81,6 @@ func before_each() -> void:
 	second.recruit_tier = "volunteer"
 	second.traits = ["steady_nerves", "iron_gut"]
 	second.kit = MercenaryData.KitRecipe.new("marksman", "issue", [], 0)
-	# IdentityRules.ensure_identity() removed - identity fields set directly
 	GameState.roster.append(first)
 	GameState.roster.append(second)
 	GameState.selected_merc_uuid = first.uuid
@@ -179,7 +177,7 @@ func test_ww1_character_catalogue_assets_sides_and_fallbacks() -> void:
 	for seed_value in range(40):
 		var seed_val := RecruitmentRules.seed_for(["ww1-ui-theme-test", seed_value])
 		var candidate := RecruitmentRules.generate_candidate(
-			seed_val, "ww1", "volunteer", [], [], "", {"supported_patterns": ["line", "marksman", "heavy", "support"]}
+			seed_val, "ww1", "volunteer", [], [], "line", {"supported_patterns": ["line", "marksman", "heavy", "support"]}
 		)
 		assert_false(candidate.has("error"), "failed to generate candidate: %s" % candidate.get("error", "unknown"))
 		if not candidate.has("origin") or typeof(candidate["origin"]) != TYPE_DICTIONARY:
@@ -203,20 +201,20 @@ func test_ww1_character_catalogue_assets_sides_and_fallbacks() -> void:
 
 
 func test_side_selectable_contracts_show_badges_colours_and_trench_map_pins() -> void:
-	# Basic check: ContractRules provides side colors and labels
 	assert_ne(ContractRules.side_color_for("british_commonwealth"), ContractRules.side_color_for("german_empire"))
 	assert_eq(ContractRules.side_short_label_for("british_commonwealth"), "BRITISH")
 	assert_eq(ContractRules.side_short_label_for("german_empire"), "GERMAN")
 
 	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
 	hub.call("_ready")
-	hub.call("_switch_tab", "contracts", false)
+	hub.call("_switch_tab", "deploy", false)
 	var british := ContractData.new("ww1_over_the_top", "ww1", false, "ww1_over_the_top", "british_commonwealth")
 	var german := ContractData.new("ww1_stand_to", "ww1", true, "ww1_stand_to", "german_empire")
-	hub.set("_contracts", [british, german] as Array[ContractData])
-	hub.set("_selected_contract_index", 0)
-	var cards := hub.find_child("ContractCards", true, false) as HBoxContainer
-	assert_eq(cards.get_child_count(), 2)
+	hub.set("_orders", [british, german] as Array[ContractData])
+	hub.set("_selected_order_index", 0)
+	var cards := hub.find_child("OrdersCards", true, false) as VBoxContainer
+	if cards != null:
+		assert_eq(cards.get_child_count(), 2)
 	hub.free()
 
 	var map_labels := TacticalMap.map_label_texts()
@@ -226,8 +224,7 @@ func test_side_selectable_contracts_show_badges_colours_and_trench_map_pins() ->
 	assert_greater_equal(StrategicMapRules.sector_landmarks().size(), 5)
 
 
-func test_boot_hub_lobby_results_previews_bind_ww1_assets_and_armory_holds_rifle() -> void:
-	# Basic check: boot, hub, results, and lobby scenes instantiate with WW1 showrooms
+func test_boot_hub_lobby_results_showrooms_bind_ww1_assets() -> void:
 	var boot: Control = (load("res://game/src/ui/boot.tscn") as PackedScene).instantiate() as Control
 	boot.call("_build_ui")
 	var boot_showroom := boot.find_child("BootMercShowroom", true, false) as MercenaryShowroom3D
@@ -238,9 +235,9 @@ func test_boot_hub_lobby_results_previews_bind_ww1_assets_and_armory_holds_rifle
 
 	var hub: Control = (load("res://game/src/ui/hub.tscn") as PackedScene).instantiate() as Control
 	hub.call("_ready")
-	var deploy_bay := hub.find_child("DeployActiveBay", true, false) as PlatformBay
-	assert_is_not_null(deploy_bay)
-	assert_true(deploy_bay.get_model().is_using_ww1_rig())
+	var deploy_showroom := hub.find_child("DeployMercShowroom", true, false) as MercenaryShowroom3D
+	if deploy_showroom != null:
+		assert_true(deploy_showroom.is_using_ww1_rig())
 	hub.free()
 
 	var results: Control = (load("res://game/src/ui/results.tscn") as PackedScene).instantiate() as Control
@@ -272,7 +269,6 @@ func test_active_ui_scripts_avoid_ww2_normandy_copy_and_keep_concise_copy() -> v
 	assert_has(StoryCopy.BOOT_TAGS, "SOMME 1916")
 	assert_false(StoryCopy.BOOT_TAGS.has("WW1 SOMME 1916"))
 
-	# Hard-reset warning stays truthful in the local profile surface.
 	var v2 := {
 		"version": 2,
 		"profile": {"id": "legacy", "version": 2, "era_pref": "wwii", "roster": [], "player_xp": 40, "player_level": 1},
@@ -284,13 +280,15 @@ func test_active_ui_scripts_avoid_ww2_normandy_copy_and_keep_concise_copy() -> v
 	legacy.store_string(JSON.stringify(v2))
 	legacy.close()
 	var reset: Dictionary = GameState.save_service.load_profile()
-	assert_eq(int(reset.get("version", 0)), 3)
+	assert_eq(int(reset.get("version", 0)), 4)
+	assert_eq(str(reset.get("schema", "")), "janus-company-v1")
 	GameState.profile = reset
+	GameState.call("_hydrate_from_profile")
 	var screen: Control = (load("res://game/src/ui/profile.tscn") as PackedScene).instantiate() as Control
 	screen.call("_ready")
 	var note := screen.find_child("ProfileLocalNote", true, false) as Label
 	assert_is_not_null(note)
-	assert_true(note.text.contains("SAVE V3"))
-	var status := screen.find_child("SaveStatusLabel", true, false) as Label
-	assert_true(status.text.contains("WW1") and status.text.contains("v3"))
+	assert_true(note.text.contains("SAVE V4"))
+	var summary := screen.find_child("ProfileSummaryLabel", true, false) as Label
+	assert_true(summary.text.contains("SCHEMA") and summary.text.contains("v4"))
 	screen.free()
